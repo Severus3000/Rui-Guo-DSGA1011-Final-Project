@@ -1,0 +1,12 @@
+{
+  "P207": {
+    "database": "coffee_shop",
+    "query": "SELECT DISTINCT Address AS address FROM member WHERE Address IS NOT NULL AND NOT EXISTS (SELECT 1 FROM member AS m2 WHERE m2.Address = member.Address AND LOWER(m2.Membership_card) = 'black');",
+    "sha256": "a182a8a7f9b5df6da8b2976b42aca0a7db6c2b13300b13b398e568a5bf4a6b2e"
+  },
+  "P248": {
+    "database": "department_store",
+    "query": "SELECT DISTINCT s.supplier_name, s.supplier_phone\nFROM Suppliers AS s\nJOIN Product_Suppliers AS ps ON ps.supplier_id = s.supplier_id\nJOIN Products AS p ON p.product_id = ps.product_id\nWHERE LOWER(p.product_name) = 'red jeans';",
+    "sha256": "48cd35afc5b1b2eb9c10817ef20e5ce77f607d5cf27d8aeff6171446f2b904a2"
+  }
+}

@@ -1,0 +1,47 @@
+Table 1    Questions   Trajectories   Expert actions   Expert tokens   SQL tokens
+Full expert 42 42 174 10,282 6,931
+OEC 42 52 122 10,045 8,136
+Mixed 42 47 151 10,180 7,463
+
+Table 2    Development and test success (%) ± sample SD
+Full expert 61.1 ± 4.3 44.6 ± 5.1
+OEC 68.0 ± 4.4 46.1 ± 4.6
+Mixed 62.0 ± 5.2 45.4 ± 5.8
+
+Table 3    From scratch   SQL execution error   Wrong SQL result   Overall
+Full expert 106/200 19/40 0/40 125/280
+OEC 109/200 13/40 7/40 129/280
+Mixed 113/200 13/40 1/40 127/280
+
+Table 4    Incorrect start (direct, repaired)   Correct start (direct, preserved)
+dev Full expert 44/50 5/50 50/50 50/50
+dev OEC 24/50 23/50 48/50 49/50
+dev Mixed 32/50 13/50 50/50 50/50
+test Full expert 36/40 0/40 40/40 40/40
+test OEC 15/40 7/40 26/40 32/40
+test Mixed 29/40 1/40 36/40 36/40
+
+Table 5    First   Additional   Total
+Documents only 22 3 25
+SQL errors only 4 3 7
+Failed checks 13 3 16
+Passed checks 3 1 4
+Total 42 10 52
+
+Paired differences from Full expert in percentage points with 95% intervals
+dev OEC 35 questions +6.86 [-2.29, +16.57]
+test OEC 28 questions +1.43 [-7.86, +10.71]
+test Mixed 20 questions +3.50 [-5.00, +11.50]
+test Mixed 28 questions +0.71 [-6.43, +7.50]
+
+Additional databases (first three test seeds)
+full: 37/41 original passes survived
+oec_matched: 34/36 original passes survived
+mixed: 37/38 original passes survived
+
+Paired test outcomes on six states (repaired, preserved)
+full 0 40
+oec_matched 5 31
+mixed 1 36
+OEC candidates failing a check: {'answer': 8, 'partial': 4, 'probe': 4}
+1,890 archived verdicts match. Offline verification passed.

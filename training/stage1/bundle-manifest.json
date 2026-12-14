@@ -1,0 +1,9 @@
+{
+  "shared/core.py": "f4333f4c377b8fa1ca17774ad908a8a14cb4f7eb9ccc758164b7cd5a5b76868f",
+  "shared/export.py": "33f0343445e42f7dd0073824250d5dc5bed38aadab188f18a3563411d2b990c7",
+  "shared/lora-modules.json": "a83e86576b1d41786e89cde5c4c671d8cfd1dde49c24bcec3b858650f0c68fdb",
+  "shared/training.py": "6aaacc7140bdb2880bd52ff3e68960ce070f23273cfdf04b63b7b9b8e08ed508",
+  "stage1/data-config.json": "df45e619353b8ffdbf0240779e73108cb0bbacd119c045df2da44341ff06471c",
+  "stage1/routes.py": "4d141ade427cd27ae40b3f5e0b2a91abb51d7f78e4487ab82426c2b99fbeb9bc",
+  "stage1/train.py": "dce87596a7d9f8a1d56dd1c19242e19d59065c47743d60ce793a818fdaf679b9"
+}

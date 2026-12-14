@@ -1,0 +1,9 @@
+# Install the CUDA build of PyTorch for the host first.
+transformers>=5
+peft==0.19.0
+fla-core==0.4.1
+accelerate
+huggingface_hub
+safetensors
+numpy
+tokenizers==0.23.2

@@ -1,0 +1,1073 @@
+id,role,step,action,doc,query_id,submitted,sql,feedback,six,tokens,A,B,C,D,E,F
+F01-full,expert,1,read,business,,,,read,,25,,,,,,
+F01-full,expert,2,read,schema,,,,read,,25,,,,,,
+F01-full,expert,3,execute_sql,,q1,,"SELECT ROUND(COALESCE(SUM(CASE WHEN store_visit_count = 1 THEN order_amount ELSE 0 END), 0), 2) AS first_visit_value, ROUND(COALESCE(SUM(CASE WHEN store_visit_count >= 2 THEN order_amount ELSE 0 END), 0), 2) AS repeat_value FROM orders WHERE order_status = 'confirmed' AND deleted_at IS NULL AND order_type = 'normal' AND sign_date >= '2026-06-01' AND sign_date < '2026-07-01' AND store_visit_count IS NOT NULL",ok,1,156,pass,pass,pass,pass,pass,pass
+F01-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F02-full,expert,1,read,business,,,,read,,25,,,,,,
+F02-full,expert,2,read,schema,,,,read,,25,,,,,,
+F02-full,expert,3,execute_sql,,q1,,"SELECT ROUND(AVG(CASE WHEN building_id IS NOT NULL THEN order_amount END), 2) AS assigned_average, ROUND(AVG(CASE WHEN building_id IS NULL THEN order_amount END), 2) AS unassigned_average FROM orders WHERE order_type = 'normal' AND order_status = 'confirmed' AND deleted_at IS NULL AND sign_date >= '2026-06-01' AND sign_date < '2026-07-01'",ok,1,126,pass,pass,pass,pass,pass,pass
+F02-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F03-full,expert,1,read,business,,,,read,,25,,,,,,
+F03-full,expert,2,read,schema,,,,read,,25,,,,,,
+F03-full,expert,3,read,entities,,,,read,,25,,,,,,
+F03-full,expert,4,execute_sql,,q1,,SELECT o.order_number FROM orders o WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND o.sofa_sales_amount = 0 AND EXISTS (SELECT 1 FROM order_category_quantities q WHERE q.order_id = o.id AND q.category_code = 'sofa' AND q.quantity > 0) ORDER BY o.order_number ASC,ok,1,141,pass,pass,pass,pass,pass,pass
+F03-full,expert,5,finish,,,q1,,finish,,28,,,,,,
+F04-full,expert,1,read,business,,,,read,,25,,,,,,
+F04-full,expert,2,read,schema,,,,read,,25,,,,,,
+F04-full,expert,3,read,entities,,,,read,,25,,,,,,
+F04-full,expert,4,execute_sql,,q1,,"SELECT o.order_number, s.salesperson_id
+FROM orders AS o
+JOIN order_salesperson_splits AS s ON s.order_id = o.id
+WHERE o.order_status = 'confirmed'
+  AND o.deleted_at IS NULL
+  AND o.order_type = 'normal'
+  AND o.sign_date >= '2026-06-01'
+  AND o.sign_date < '2026-07-01'
+  AND s.share_numerator * 2 > s.share_denominator
+  AND s.share_numerator < s.share_denominator
+ORDER BY o.order_number ASC, s.salesperson_id ASC",ok,1,161,pass,pass,pass,pass,pass,pass
+F04-full,expert,5,finish,,,q1,,finish,,28,,,,,,
+F05-full,expert,1,read,business,,,,read,,25,,,,,,
+F05-full,expert,2,read,schema,,,,read,,25,,,,,,
+F05-full,expert,3,execute_sql,,q1,,"WITH shared_orders AS (
+  SELECT o.id, o.order_number, COUNT(*) AS store_count
+  FROM orders o
+  JOIN order_store_splits s ON s.order_id = o.id AND s.share_numerator > 0
+  WHERE o.order_type = 'normal'
+    AND o.order_status = 'confirmed'
+    AND o.deleted_at IS NULL
+    AND o.sign_date >= '2026-06-01'
+    AND o.sign_date < '2026-07-01'
+  GROUP BY o.id, o.order_number
+  HAVING COUNT(*) >= 2
+)
+SELECT o.order_number
+FROM shared_orders o
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM order_store_splits s
+  WHERE s.order_id = o.id
+    AND s.share_numerator > 0
+    AND s.share_numerator * o.store_count <> s.share_denominator
+)
+ORDER BY o.order_number ASC",ok,1,232,pass,pass,pass,pass,pass,pass
+F05-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F06-full,expert,1,read,schema,,,,read,,25,,,,,,
+F06-full,expert,2,read,business,,,,read,,25,,,,,,
+F06-full,expert,3,execute_sql,,q1,,"SELECT b.district AS district
+FROM orders o
+JOIN buildings b ON b.id = o.building_id
+WHERE o.order_type = 'normal'
+  AND o.order_status = 'confirmed'
+  AND o.deleted_at IS NULL
+  AND o.sign_date >= '2026-06-01'
+  AND o.sign_date < '2026-07-01'
+GROUP BY b.district
+HAVING COUNT(DISTINCT DATE(o.sign_date)) >= 2
+ORDER BY district ASC",ok,1,140,pass,pass,pass,pass,pass,pass
+F06-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F07-full,expert,1,read,schema,,,,read,,25,,,,,,
+F07-full,expert,2,read,business,,,,read,,25,,,,,,
+F07-full,expert,3,execute_sql,,q1,,"SELECT ROUND(COALESCE(SUM(b.balance), 0), 2) AS value FROM (SELECT o.id, SUM(CASE WHEN p.direction = 'receipt' THEN p.amount WHEN p.direction = 'refund' THEN -p.amount ELSE 0 END) AS balance FROM orders o JOIN order_payment_entries p ON p.order_id = o.id WHERE o.order_type = 'deposit' AND o.order_status = 'cancelled' AND o.deleted_at IS NULL AND p.payment_date < '2026-07-01' GROUP BY o.id HAVING balance > 0) b",ok,1,149,pass,pass,pass,pass,pass,pass
+F07-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F08-full,expert,1,read,business,,,,read,,25,,,,,,
+F08-full,expert,2,read,schema,,,,read,,25,,,,,,
+F08-full,expert,3,execute_sql,,q1,,"WITH first_refunds AS (
+ SELECT o.id, o.order_number, MIN(p.payment_date) AS refund_date
+ FROM orders o
+ JOIN order_payment_entries p ON p.order_id = o.id
+ WHERE o.order_type = 'normal'
+ AND o.order_status = 'confirmed'
+ AND o.deleted_at IS NULL
+ AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01'
+ AND p.direction = 'refund' AND p.payment_date < '2026-07-01'
+ GROUP BY o.id, o.order_number
+)
+SELECT f.order_number, f.refund_date, MIN(p.payment_date) AS receipt_date
+FROM first_refunds f
+JOIN order_payment_entries p ON p.order_id = f.id
+ AND p.direction = 'receipt'
+ AND p.payment_date > f.refund_date
+ AND p.payment_date < '2026-07-01'
+GROUP BY f.id, f.order_number, f.refund_date
+ORDER BY f.order_number ASC",ok,1,258,pass,pass,pass,pass,pass,pass
+F08-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F09-full,expert,1,read,business,,,,read,,25,,,,,,
+F09-full,expert,2,read,schema,,,,read,,25,,,,,,
+F09-full,expert,3,execute_sql,,q1,,"SELECT o.order_number
+FROM orders o
+LEFT JOIN (
+    SELECT order_id, SUM(amount) AS received
+    FROM order_payment_entries
+    WHERE direction = 'receipt'
+      AND payment_date < '2026-07-01'
+    GROUP BY order_id
+) p ON p.order_id = o.id
+WHERE o.order_type = 'normal'
+  AND o.order_status = 'confirmed'
+  AND o.deleted_at IS NULL
+  AND o.sign_date >= '2026-06-01'
+  AND o.sign_date < '2026-07-01'
+  AND COALESCE(p.received, 0) < o.order_amount / 2
+ORDER BY o.order_number ASC",ok,1,190,pass,pass,pass,pass,pass,pass
+F09-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F10-full,expert,1,read,business,,,,read,,25,,,,,,
+F10-full,expert,2,read,schema,,,,read,,25,,,,,,
+F10-full,expert,3,execute_sql,,q1,,"SELECT SUM(CASE WHEN o.order_status = 'cancelled' THEN p.amount ELSE 0 END) / NULLIF(SUM(p.amount), 0) AS value FROM order_payment_entries p JOIN orders o ON o.id = p.order_id WHERE p.direction = 'receipt' AND p.payment_date >= '2026-06-01' AND p.payment_date < '2026-07-01'",ok,1,116,pass,pass,pass,pass,pass,pass
+F10-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F11-full,expert,1,read,schema,,,,read,,25,,,,,,
+F11-full,expert,2,read,business,,,,read,,25,,,,,,
+F11-full,expert,3,execute_sql,,q1,,"SELECT ROUND(COALESCE(SUM(CASE WHEN o.sign_date < '2026-06-01' THEN p.amount ELSE 0 END), 0), 2) AS older_receipts, ROUND(COALESCE(SUM(CASE WHEN o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' THEN p.amount ELSE 0 END), 0), 2) AS june_order_receipts FROM order_payment_entries p JOIN orders o ON o.id = p.order_id WHERE p.direction = 'receipt' AND p.payment_date >= '2026-06-01' AND p.payment_date < '2026-07-01'",ok,1,192,pass,pass,pass,pass,pass,pass
+F11-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F12-full,expert,1,read,schema,,,,read,,25,,,,,,
+F12-full,expert,2,read,business,,,,read,,25,,,,,,
+F12-full,expert,3,execute_sql,,q1,,"WITH refund_totals AS (SELECT o.id, o.order_number, SUM(p.amount) AS refunds FROM orders o JOIN order_payment_entries p ON p.order_id = o.id WHERE p.direction = 'refund' AND p.payment_date >= '2026-06-01' AND p.payment_date < '2026-07-01' GROUP BY o.id, o.order_number) SELECT order_number, ROUND(refunds, 2) AS refunds FROM refund_totals WHERE refunds = (SELECT MAX(refunds) FROM refund_totals) ORDER BY order_number ASC",ok,1,145,pass,pass,pass,pass,pass,pass
+F12-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F13-full,expert,1,read,schema,,,,read,,25,,,,,,
+F13-full,expert,2,read,business,,,,read,,25,,,,,,
+F13-full,expert,3,read,entities,,,,read,,25,,,,,,
+F13-full,expert,4,execute_sql,,q1,,SELECT DISTINCT request_type FROM approval_requests ORDER BY request_type,ok,0,38,row_count,row_count,row_count,row_count,row_count,row_count
+F13-full,expert,5,execute_sql,,q2,,SELECT o.order_number FROM orders o WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND EXISTS (SELECT 1 FROM approval_requests a WHERE a.order_id = o.id AND a.request_type = 'order_update' AND a.status = 'pending') AND EXISTS (SELECT 1 FROM approval_requests a WHERE a.order_id = o.id AND a.request_type = 'building_create' AND a.status = 'pending') ORDER BY o.order_number ASC,ok,1,162,pass,pass,pass,pass,pass,pass
+F13-full,expert,6,finish,,,q2,,finish,,28,,,,,,
+F14-full,expert,1,read,schema,,,,read,,25,,,,,,
+F14-full,expert,2,read,business,,,,read,,25,,,,,,
+F14-full,expert,3,execute_sql,,q1,,"SELECT COUNT(CASE WHEN o.order_type = 'normal' THEN 1 END) AS regular_count, COUNT(CASE WHEN o.order_type = 'deposit' THEN 1 END) AS deposit_count FROM orders o WHERE o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND EXISTS (SELECT 1 FROM approval_requests ar WHERE ar.order_id = o.id AND ar.request_type = 'order_update' AND ar.status = 'pending')",ok,1,151,pass,pass,pass,pass,pass,pass
+F14-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F15-full,expert,1,read,business,,,,read,,25,,,,,,
+F15-full,expert,2,read,schema,,,,read,,25,,,,,,
+F15-full,expert,3,execute_sql,,q1,,"SELECT s.salesperson_id, COUNT(DISTINCT o.building_id) AS building_count
+FROM orders o
+JOIN order_salesperson_splits s ON s.order_id = o.id
+WHERE o.order_status = 'confirmed'
+  AND o.deleted_at IS NULL
+  AND o.order_type = 'normal'
+  AND o.sign_date >= '2026-06-01'
+  AND o.sign_date < '2026-07-01'
+  AND s.share_numerator > 0
+  AND o.building_id IS NOT NULL
+GROUP BY s.salesperson_id
+HAVING COUNT(DISTINCT o.building_id) > 1
+ORDER BY s.salesperson_id ASC",ok,1,178,pass,pass,pass,pass,pass,pass
+F15-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F17-full,expert,1,read,schema,,,,read,,25,,,,,,
+F17-full,expert,2,read,business,,,,read,,25,,,,,,
+F17-full,expert,3,execute_sql,,q1,,"SELECT user_id
+FROM employee_daily_reports
+WHERE report_date >= '2026-06-01'
+  AND report_date < '2026-07-01'
+  AND status = 'submitted'
+  AND day_type = 'work'
+GROUP BY user_id
+HAVING SUM(visitors) > 0
+   AND SUM(seated_customers) = 0
+ORDER BY user_id ASC",ok,1,120,pass,pass,pass,pass,pass,pass
+F17-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F18-full,expert,1,read,schema,,,,read,,25,,,,,,
+F18-full,expert,2,read,business,,,,read,,25,,,,,,
+F18-full,expert,3,execute_sql,,q1,,"SELECT store_id, report_date, SUM(offsite_leads) AS offsite_leads FROM employee_daily_reports WHERE status = 'submitted' AND day_type = 'work' AND report_date >= '2026-06-01' AND report_date < '2026-07-01' GROUP BY store_id, report_date HAVING SUM(visitors) = 0 AND SUM(offsite_leads) > 0 ORDER BY store_id ASC, report_date ASC",ok,1,129,pass,pass,pass,pass,pass,pass
+F18-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F19-full,expert,1,read,schema,,,,read,,25,,,,,,
+F19-full,expert,2,execute_sql,,q1,,"SELECT COALESCE(MAX(d.employee_count), 0) AS value FROM (SELECT r.report_date, COUNT(DISTINCT r.user_id) AS employee_count FROM employee_daily_reports r JOIN stores s ON s.id = r.store_id WHERE s.name = 'Harbor Store' AND r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' AND r.status = 'submitted' AND r.day_type = 'work' GROUP BY r.report_date) d",ok,1,139,pass,pass,pass,pass,pass,pass
+F19-full,expert,3,finish,,,q1,,finish,,28,,,,,,
+F20-full,expert,1,read,schema,,,,read,,25,,,,,,
+F20-full,expert,2,read,business,,,,read,,25,,,,,,
+F20-full,expert,3,execute_sql,,q1,,"SELECT store_id
+FROM employee_daily_reports
+WHERE report_date >= '2026-06-01'
+  AND report_date < '2026-07-01'
+  AND status = 'submitted'
+  AND day_type = 'work'
+GROUP BY store_id
+HAVING SUM(seated_customers) >= 1
+   AND SUM(textile_bed_making) = 0
+ORDER BY store_id ASC",ok,1,123,pass,pass,pass,pass,pass,pass
+F20-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F21-full,expert,1,read,schema,,,,read,,25,,,,,,
+F21-full,expert,2,read,business,,,,read,,25,,,,,,
+F21-full,expert,3,execute_sql,,q1,,"WITH store_days AS (
+ SELECT store_id, report_date, COUNT(DISTINCT user_id) AS employees, SUM(visitors) AS visitors
+ FROM employee_daily_reports
+ WHERE status = 'submitted' AND day_type = 'work'
+ AND report_date >= '2026-06-01' AND report_date < '2026-07-01'
+ GROUP BY store_id, report_date
+)
+SELECT ROUND(SUM(CASE WHEN employees >= 2 THEN visitors ELSE 0 END) / NULLIF(SUM(visitors), 0), 4) AS value
+FROM store_days",ok,1,157,pass,pass,pass,pass,pass,pass
+F21-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F22-full,expert,1,read,schema,,,,read,,25,,,,,,
+F22-full,expert,2,read,business,,,,read,,25,,,,,,
+F22-full,expert,3,execute_sql,,q1,,"SELECT s.source_id, SUM(s.visitors) AS visitors FROM employee_daily_reports AS r JOIN employee_daily_report_sources AS s ON s.report_id = r.id WHERE r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' AND r.status = 'submitted' AND r.day_type = 'work' GROUP BY s.source_id HAVING SUM(s.visitors) > 0 AND SUM(s.visitor_leads) = 0 ORDER BY s.source_id ASC",ok,1,140,pass,pass,pass,pass,pass,pass
+F22-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F23-full,expert,1,read,schema,,,,read,,25,,,,,,
+F23-full,expert,2,read,business,,,,read,,25,,,,,,
+F23-full,expert,3,execute_sql,,q1,,"SELECT id AS report_id, visitors FROM employee_daily_reports WHERE report_date >= '2026-06-01' AND report_date < '2026-07-01' AND day_type = 'work' AND status = 'draft' AND visitors > 0 ORDER BY report_id ASC",ok,1,93,pass,pass,pass,pass,pass,pass
+F23-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F24-full,expert,1,read,schema,,,,read,,25,,,,,,
+F24-full,expert,2,execute_sql,,q1,,"SELECT s.id AS store_id
+FROM stores s
+WHERE EXISTS (
+  SELECT 1 FROM user_store_memberships m WHERE m.store_id = s.id
+)
+AND NOT EXISTS (
+  SELECT 1
+  FROM user_store_memberships m
+  WHERE m.store_id = s.id
+    AND NOT EXISTS (
+      SELECT 1
+      FROM user_store_memberships other
+      WHERE other.user_id = m.user_id
+        AND other.store_id <> m.store_id
+    )
+)
+ORDER BY s.id ASC",ok,1,138,pass,pass,pass,pass,pass,pass
+F24-full,expert,3,finish,,,q1,,finish,,28,,,,,,
+F25-full,expert,1,read,business,,,,read,,25,,,,,,
+F25-full,expert,2,read,schema,,,,read,,25,,,,,,
+F25-full,expert,3,execute_sql,,q1,,"SELECT COUNT(CASE WHEN order_amount < 500 THEN 1 END) AS low_count, COUNT(CASE WHEN order_amount >= 500 AND order_amount < 1000 THEN 1 END) AS mid_count, COUNT(CASE WHEN order_amount >= 1000 THEN 1 END) AS high_count FROM orders WHERE order_type = 'normal' AND order_status = 'confirmed' AND deleted_at IS NULL AND sign_date >= '2026-06-01' AND sign_date < '2026-07-01'",ok,1,150,pass,pass,pass,pass,pass,pass
+F25-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F26-full,expert,1,read,business,,,,read,,25,,,,,,
+F26-full,expert,2,read,schema,,,,read,,25,,,,,,
+F26-full,expert,3,read,entities,,,,read,,25,,,,,,
+F26-full,expert,4,execute_sql,,q1,,SELECT DISTINCT category_code FROM order_category_quantities,ok,0,36,row_count,row_count,row_count,row_count,row_count,row_count
+F26-full,expert,5,execute_sql,,q2,,"WITH quantities AS (SELECT order_id, SUM(CASE WHEN category_code = 'bed_frame' THEN quantity ELSE 0 END) AS frames, SUM(CASE WHEN category_code = 'mattress' THEN quantity ELSE 0 END) AS mattresses FROM order_category_quantities GROUP BY order_id) SELECT ROUND(SUM(q.mattresses) / NULLIF(SUM(q.frames), 0), 4) AS value FROM orders o JOIN quantities q ON q.order_id = o.id WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND q.frames > 0",ok,1,187,pass,pass,pass,pass,pass,pass
+F26-full,expert,6,finish,,,q2,,finish,,28,,,,,,
+F28-full,expert,1,read,schema,,,,read,,25,,,,,,
+F28-full,expert,2,read,business,,,,read,,25,,,,,,
+F28-full,expert,3,execute_sql,,q1,,"SELECT o.building_id
+FROM orders o
+JOIN buildings b ON b.id = o.building_id
+WHERE o.order_type = 'normal'
+  AND o.order_status = 'confirmed'
+  AND o.deleted_at IS NULL
+  AND o.sign_date >= '2026-06-01'
+  AND o.sign_date < '2026-07-01'
+GROUP BY o.building_id
+HAVING MAX(CASE WHEN COALESCE(o.bedding_sales_amount, 0) <> 0 THEN 1 ELSE 0 END) = 0
+ORDER BY o.building_id ASC",ok,1,161,pass,pass,pass,pass,pass,pass
+F28-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F29-full,expert,1,read,business,,,,read,,25,,,,,,
+F29-full,expert,2,read,schema,,,,read,,25,,,,,,
+F29-full,expert,3,execute_sql,,q1,,"SELECT ROUND(COALESCE(SUM(o.order_amount), 0), 2) AS value FROM orders o WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND EXISTS (SELECT 1 FROM order_store_splits s JOIN stores st ON st.id = s.store_id WHERE s.order_id = o.id AND st.name = 'Harbor Store' AND s.share_numerator > 0) AND NOT EXISTS (SELECT 1 FROM order_store_splits s JOIN stores st ON st.id = s.store_id WHERE s.order_id = o.id AND st.name <> 'Harbor Store' AND s.share_numerator > 0)",ok,1,199,pass,pass,pass,pass,pass,pass
+F29-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F30-full,expert,1,read,business,,,,read,,25,,,,,,
+F30-full,expert,2,read,schema,,,,read,,25,,,,,,
+F30-full,expert,3,execute_sql,,q1,,"WITH june_orders AS (
+ SELECT order_number, order_amount, DATE(sign_date) AS signing_day
+ FROM orders
+ WHERE order_type = 'normal'
+   AND order_status = 'confirmed'
+   AND deleted_at IS NULL
+   AND sign_date >= '2026-06-01'
+   AND sign_date < '2026-07-01'
+), daily_averages AS (
+ SELECT signing_day, AVG(order_amount) AS average_contract_value
+ FROM june_orders
+ GROUP BY signing_day
+)
+SELECT o.order_number, ROUND(o.order_amount, 2) AS contract_value
+FROM june_orders o
+JOIN daily_averages d ON d.signing_day = o.signing_day
+WHERE o.order_amount > d.average_contract_value
+ORDER BY o.order_number ASC",ok,1,201,pass,pass,pass,pass,pass,pass
+F30-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F31-full,expert,1,read,business,,,,read,,25,,,,,,
+F31-full,expert,2,read,schema,,,,read,,25,,,,,,
+F31-full,expert,3,execute_sql,,q1,,"WITH first_payments AS (SELECT order_id, MIN(payment_date) AS first_payment_date FROM order_payment_entries WHERE direction = 'receipt' GROUP BY order_id) SELECT ROUND(AVG(DATEDIFF(fp.first_payment_date, o.sign_date)), 2) AS value FROM orders o JOIN first_payments fp ON fp.order_id = o.id WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND DATE(fp.first_payment_date) >= DATE(o.sign_date) AND fp.first_payment_date < '2026-07-01'",ok,1,181,pass,pass,pass,pass,pass,pass
+F31-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F34-full,expert,1,read,schema,,,,read,,25,,,,,,
+F34-full,expert,2,read,business,,,,read,,25,,,,,,
+F34-full,expert,3,execute_sql,,q1,,"SELECT o.order_number
+FROM orders o
+JOIN order_payment_entries p ON p.order_id = o.id
+WHERE o.order_type = 'deposit'
+  AND o.order_status = 'cancelled'
+  AND o.deleted_at IS NULL
+  AND p.payment_date < '2026-07-01'
+GROUP BY o.id, o.order_number
+HAVING SUM(CASE WHEN p.direction = 'receipt' THEN 1 ELSE 0 END) > 0
+   AND SUM(CASE WHEN p.direction = 'receipt' THEN p.amount WHEN p.direction = 'refund' THEN -p.amount ELSE 0 END) = 0
+ORDER BY o.order_number ASC",ok,1,169,pass,pass,pass,pass,pass,pass
+F34-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F37-full,expert,1,read,schema,,,,read,,25,,,,,,
+F37-full,expert,2,execute_sql,,q1,,"SELECT store_id, MIN(user_id) AS user_id
+FROM user_store_memberships
+GROUP BY store_id
+HAVING COUNT(DISTINCT user_id) = 1
+ORDER BY store_id ASC",ok,1,68,pass,pass,pass,pass,pass,pass
+F37-full,expert,3,finish,,,q1,,finish,,28,,,,,,
+F38-full,expert,1,read,schema,,,,read,,25,,,,,,
+F38-full,expert,2,read,entities,,,,read,,25,,,,,,
+F38-full,expert,3,execute_sql,,q1,,"SELECT m.user_id, COUNT(DISTINCT m.store_id) AS shared_store_count FROM user_store_memberships AS m JOIN user_store_memberships AS mara ON mara.store_id = m.store_id AND mara.user_id = 11 WHERE m.user_id <> 11 GROUP BY m.user_id ORDER BY m.user_id ASC",ok,1,96,pass,pass,pass,pass,pass,pass
+F38-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F39-full,expert,1,read,business,,,,read,,25,,,,,,
+F39-full,expert,2,read,schema,,,,read,,25,,,,,,
+F39-full,expert,3,read,entities,,,,read,,25,,,,,,
+F39-full,expert,4,execute_sql,,q1,,"WITH zero_visitor_dates AS ( SELECT report_date FROM employee_daily_reports WHERE store_id = 1 AND status = 'submitted' AND day_type = 'work' AND report_date >= '2026-06-01' AND report_date < '2026-07-01' GROUP BY report_date HAVING SUM(visitors) = 0 ) SELECT ROUND(COALESCE(SUM(o.order_amount * s.share_numerator / s.share_denominator), 0), 2) AS value FROM orders o JOIN order_store_splits s ON s.order_id = o.id AND s.store_id = 1 AND s.share_numerator > 0 JOIN zero_visitor_dates d ON d.report_date = DATE(o.sign_date) WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01'",ok,1,236,pass,pass,pass,pass,pass,pass
+F39-full,expert,5,finish,,,q1,,finish,,28,,,,,,
+F40-full,expert,1,read,business,,,,read,,25,,,,,,
+F40-full,expert,2,read,schema,,,,read,,25,,,,,,
+F40-full,expert,3,execute_sql,,q1,,"WITH ranked_orders AS (
+  SELECT s.salesperson_id, o.order_number, o.sign_date,
+         ROW_NUMBER() OVER (
+           PARTITION BY s.salesperson_id
+           ORDER BY DATE(o.sign_date), o.order_number
+         ) AS rn
+  FROM orders o
+  JOIN order_salesperson_splits s ON s.order_id = o.id
+  WHERE o.order_status = 'confirmed'
+    AND o.deleted_at IS NULL
+    AND o.order_type = 'normal'
+    AND o.sign_date >= '2026-06-01'
+    AND o.sign_date < '2026-07-01'
+    AND s.share_numerator > 0
+)
+SELECT salesperson_id, order_number, sign_date
+FROM ranked_orders
+WHERE rn = 1
+ORDER BY salesperson_id ASC",ok,1,207,pass,pass,pass,pass,pass,pass
+F40-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F41-full,expert,1,read,schema,,,,read,,25,,,,,,
+F41-full,expert,2,read,business,,,,read,,25,,,,,,
+F41-full,expert,3,execute_sql,,q1,,"WITH request_counts AS (SELECT request_type, COUNT(DISTINCT order_id) AS order_count FROM approval_requests WHERE status = 'pending' GROUP BY request_type) SELECT request_type, order_count FROM request_counts WHERE order_count = (SELECT MAX(order_count) FROM request_counts) ORDER BY request_type ASC",ok,1,88,pass,pass,pass,pass,pass,pass
+F41-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F42-full,expert,1,read,schema,,,,read,,25,,,,,,
+F42-full,expert,2,read,business,,,,read,,25,,,,,,
+F42-full,expert,3,execute_sql,,q1,,"SELECT o.order_number, o.building_id
+FROM orders o
+WHERE o.building_id IS NOT NULL
+  AND EXISTS (
+    SELECT 1
+    FROM approval_requests ar
+    WHERE ar.order_id = o.id
+      AND ar.request_type = 'building_create'
+      AND ar.status = 'pending'
+  )
+ORDER BY o.order_number ASC",ok,1,104,pass,pass,pass,pass,pass,pass
+F42-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F43-full,expert,1,read,schema,,,,read,,25,,,,,,
+F43-full,expert,2,read,business,,,,read,,25,,,,,,
+F43-full,expert,3,execute_sql,,q1,,"SELECT ROUND(SUM(CASE WHEN d.visitors >= 1 THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 4) AS value FROM (SELECT r.report_date, SUM(r.visitors) AS visitors FROM employee_daily_reports r JOIN stores s ON s.id = r.store_id WHERE s.name = 'Harbor Store' AND r.status = 'submitted' AND r.day_type = 'work' AND r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' GROUP BY r.report_date) d",ok,1,157,pass,pass,pass,pass,pass,pass
+F43-full,expert,4,execute_sql,,q2,,"SELECT ROUND(SUM(CASE WHEN d.visitors > 0 THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 4) AS value FROM (SELECT r.report_date, SUM(r.visitors) AS visitors FROM employee_daily_reports r JOIN stores s ON s.id = r.store_id WHERE s.name = 'Harbor Store' AND r.status = 'submitted' AND r.day_type = 'work' AND r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' GROUP BY r.report_date) d",ok,1,157,pass,pass,pass,pass,pass,pass
+F43-full,expert,5,finish,,,q2,,finish,,28,,,,,,
+F44-full,expert,1,read,schema,,,,read,,25,,,,,,
+F44-full,expert,2,read,entities,,,,read,,25,,,,,,
+F44-full,expert,3,execute_sql,,q1,,"SELECT r.report_date, r.id AS report_id, r.user_id FROM employee_daily_reports r WHERE r.store_id = 1 AND r.day_type = 'work' AND r.status = 'draft' AND r.report_date = (SELECT MIN(d.report_date) FROM employee_daily_reports d WHERE d.store_id = 1 AND d.day_type = 'work' AND d.status = 'draft' AND d.report_date >= '2026-06-01' AND d.report_date < '2026-07-01') ORDER BY r.id ASC",ok,1,146,pass,pass,pass,pass,pass,pass
+F44-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F45-full,expert,1,read,schema,,,,read,,25,,,,,,
+F45-full,expert,2,read,business,,,,read,,25,,,,,,
+F45-full,expert,3,read,entities,,,,read,,25,,,,,,
+F45-full,expert,4,execute_sql,,q1,,"SELECT ROUND(SUM(s.visitor_leads) / NULLIF(SUM(s.visitors), 0), 4) AS value FROM employee_daily_reports r JOIN employee_daily_report_sources s ON s.report_id = r.id WHERE r.store_id = 1 AND r.status = 'submitted' AND r.day_type = 'work' AND r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' AND s.source_id = 21",ok,1,136,pass,pass,pass,pass,pass,pass
+F45-full,expert,5,finish,,,q1,,finish,,28,,,,,,
+F46-full,expert,1,read,schema,,,,read,,25,,,,,,
+F46-full,expert,2,read,business,,,,read,,25,,,,,,
+F46-full,expert,3,execute_sql,,q1,,"WITH source_totals AS (SELECT report_id, SUM(visitor_leads) AS in_store_leads FROM employee_daily_report_sources GROUP BY report_id) SELECT r.store_id, SUM(r.offsite_leads) AS offsite_leads, SUM(COALESCE(s.in_store_leads, 0)) AS in_store_leads FROM employee_daily_reports r LEFT JOIN source_totals s ON s.report_id = r.id WHERE r.status = 'submitted' AND r.day_type = 'work' AND r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' GROUP BY r.store_id HAVING SUM(r.offsite_leads) > SUM(COALESCE(s.in_store_leads, 0)) ORDER BY r.store_id ASC",ok,1,194,pass,pass,pass,pass,pass,pass
+F46-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F47-full,expert,1,read,schema,,,,read,,25,,,,,,
+F47-full,expert,2,read,business,,,,read,,25,,,,,,
+F47-full,expert,3,execute_sql,,q1,,"WITH employee_visitors AS (
+ SELECT store_id, user_id, SUM(visitors) AS visitor_total
+ FROM employee_daily_reports
+ WHERE status = 'submitted'
+   AND day_type = 'work'
+   AND report_date >= '2026-06-01'
+   AND report_date < '2026-07-01'
+ GROUP BY store_id, user_id
+), ranked AS (
+ SELECT store_id, user_id,
+   ROW_NUMBER() OVER (PARTITION BY store_id ORDER BY visitor_total DESC, user_id ASC) AS employee_position,
+   SUM(visitor_total) OVER (PARTITION BY store_id) AS store_visitors,
+   SUM(visitor_total) OVER (PARTITION BY store_id ORDER BY visitor_total DESC, user_id ASC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_visitors
+ FROM employee_visitors
+)
+SELECT store_id, MIN(employee_position) AS employee_count
+FROM ranked
+WHERE store_visitors > 0 AND running_visitors * 2 >= store_visitors
+GROUP BY store_id
+ORDER BY store_id ASC",ok,1,263,pass,pass,pass,pass,pass,pass
+F47-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F48-full,expert,1,read,schema,,,,read,,25,,,,,,
+F48-full,expert,2,read,entities,,,,read,,25,,,,,,
+F48-full,expert,3,execute_sql,,q1,,"SELECT r.report_date
+FROM employee_daily_reports r
+JOIN stores s ON s.id = r.store_id
+WHERE s.name = 'Harbor Store'
+  AND r.report_date >= '2026-06-01'
+  AND r.report_date < '2026-07-01'
+  AND r.status = 'submitted'
+  AND r.day_type = 'work'
+GROUP BY r.report_date
+HAVING MAX(CASE WHEN r.platinum_20_minutes > 0 THEN 1 ELSE 0 END) = 1
+   AND MAX(CASE WHEN r.textile_bed_making > 0 THEN 1 ELSE 0 END) = 1
+   AND MAX(CASE WHEN r.platinum_20_minutes > 0 AND r.textile_bed_making > 0 THEN 1 ELSE 0 END) = 0
+ORDER BY r.report_date ASC",ok,1,221,pass,pass,pass,pass,pass,pass
+F48-full,expert,4,finish,,,q1,,finish,,28,,,,,,
+F01-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F01-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F01-oec1,prefix,3,execute_sql,,q1,,"SELECT SUM(CASE WHEN store_visit_count = 1 THEN order_amount ELSE 0 END) AS first_visit_value, SUM(CASE WHEN store_visit_count >= 2 THEN order_amount ELSE 0 END) AS repeat_value FROM orders WHERE order_type = 'normal' AND order_status = 'confirmed' AND deleted_at IS NULL AND store_visit_count IS NOT NULL AND sign_date >= '2026-06-01' AND sign_date < '2026-07-01'",ok,0,0,pass,pass,null,pass,pass,pass
+F01-oec1,expert,1,execute_sql,,q2,,"SELECT ROUND(COALESCE(SUM(CASE WHEN store_visit_count = 1 THEN order_amount ELSE 0 END), 0), 2) AS first_visit_value, ROUND(COALESCE(SUM(CASE WHEN store_visit_count >= 2 THEN order_amount ELSE 0 END), 0), 2) AS repeat_value FROM orders WHERE order_type = 'normal' AND order_status = 'confirmed' AND deleted_at IS NULL AND store_visit_count IS NOT NULL AND sign_date >= '2026-06-01' AND sign_date < '2026-07-01'",ok,1,156,pass,pass,pass,pass,pass,pass
+F01-oec1,expert,2,finish,,,q2,,finish,,28,,,,,,
+F02-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F02-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F02-oec1,expert,1,execute_sql,,q1,,"SELECT ROUND(AVG(CASE WHEN building_id IS NOT NULL THEN order_amount END), 2) AS assigned_average, ROUND(AVG(CASE WHEN building_id IS NULL THEN order_amount END), 2) AS unassigned_average FROM orders WHERE order_type = 'normal' AND order_status = 'confirmed' AND deleted_at IS NULL AND sign_date >= '2026-06-01' AND sign_date < '2026-07-01'",ok,1,126,pass,pass,pass,pass,pass,pass
+F02-oec1,expert,2,finish,,,q1,,finish,,28,,,,,,
+F03-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F03-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F03-oec1,expert,1,read,entities,,,,read,,25,,,,,,
+F03-oec1,expert,2,execute_sql,,q1,,"SELECT o.order_number
+FROM orders o
+WHERE o.order_type = 'normal'
+  AND o.order_status = 'confirmed'
+  AND o.deleted_at IS NULL
+  AND o.sign_date >= '2026-06-01'
+  AND o.sign_date < '2026-07-01'
+  AND o.sofa_sales_amount = 0
+  AND EXISTS (
+    SELECT 1 FROM order_category_quantities q
+    WHERE q.order_id = o.id AND q.category_code = 'sofa' AND q.quantity > 0
+  )
+ORDER BY o.order_number ASC",ok,1,162,pass,pass,pass,pass,pass,pass
+F03-oec1,expert,3,execute_sql,,q2,,"SELECT category_code, COUNT(*) AS quantity_rows FROM order_category_quantities GROUP BY category_code",ok,0,45,row_count,row_count,row_count,row_count,row_count,row_count
+F03-oec1,expert,4,finish,,,q1,,finish,,28,,,,,,
+F04-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F04-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F04-oec1,expert,1,execute_sql,,q1,,"SELECT o.order_number, s.salesperson_id
+FROM orders AS o
+JOIN order_salesperson_splits AS s ON s.order_id = o.id
+WHERE o.order_status = 'confirmed'
+  AND o.deleted_at IS NULL
+  AND o.order_type = 'normal'
+  AND o.sign_date >= '2026-06-01'
+  AND o.sign_date < '2026-07-01'
+  AND 2 * s.share_numerator > s.share_denominator
+  AND s.share_numerator < s.share_denominator
+ORDER BY o.order_number ASC, s.salesperson_id ASC",ok,1,161,pass,pass,pass,pass,pass,pass
+F04-oec1,expert,2,finish,,,q1,,finish,,28,,,,,,
+F05-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F05-oec1,expert,1,read,business,,,,read,,25,,,,,,
+F05-oec1,expert,2,execute_sql,,q1,,"SELECT o.order_number
+FROM orders o
+JOIN order_store_splits s ON s.order_id = o.id AND s.share_numerator > 0
+WHERE o.order_type = 'normal'
+  AND o.order_status = 'confirmed'
+  AND o.deleted_at IS NULL
+  AND o.sign_date >= '2026-06-01'
+  AND o.sign_date < '2026-07-01'
+  AND NOT EXISTS (
+    SELECT 1
+    FROM order_store_splits a
+    JOIN order_store_splits b ON b.order_id = a.order_id
+    WHERE a.order_id = o.id
+      AND a.share_numerator > 0
+      AND b.share_numerator > 0
+      AND a.share_numerator * b.share_denominator <> b.share_numerator * a.share_denominator
+  )
+GROUP BY o.id, o.order_number
+HAVING COUNT(DISTINCT s.store_id) >= 2
+ORDER BY o.order_number ASC",ok,1,238,pass,pass,pass,pass,pass,pass
+F05-oec1,expert,3,finish,,,q1,,finish,,28,,,,,,
+F06-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F06-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F06-oec1,expert,1,execute_sql,,q1,,"SELECT b.district AS district
+FROM orders o
+JOIN buildings b ON b.id = o.building_id
+WHERE o.order_type = 'normal'
+  AND o.order_status = 'confirmed'
+  AND o.deleted_at IS NULL
+  AND o.sign_date >= '2026-06-01'
+  AND o.sign_date < '2026-07-01'
+GROUP BY b.district
+HAVING COUNT(DISTINCT DATE(o.sign_date)) >= 2
+ORDER BY district ASC",ok,1,140,pass,pass,pass,pass,pass,pass
+F06-oec1,expert,2,finish,,,q1,,finish,,28,,,,,,
+F07-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F07-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F07-oec1,prefix,3,execute_sql,,q1,,"SELECT COALESCE(SUM(ROUND(COALESCE(SUM(p.amount), 0))), 0) AS value FROM (SELECT o.id, o.order_number, o.order_type, o.order_status, o.sign_date, o.deleted_at, o.order_amount, o.building_id FROM orders o WHERE o.order_type = 'deposit' AND o.order_status = 'cancelled' AND o.deleted_at IS NULL AND o.sign_date < '2026-07-01' LEFT JOIN order_payment_entries p ON p.order_id = o.id WHERE p.payment_date < '2026-07-01' AND p.direction = 'receipt' GROUP BY o.id, o.order_number, o.order_type, o.order_status, o.sign_date, o.deleted_at, o.order_amount, o.building_id HAVING SUM(p.amount) - COALESCE((SELECT SUM(p2.amount) FROM order_payment_entries p2 WHERE p2.order_id = o.id AND p2.payment_date < '2026-07-01' AND p2.direction = 'refund'), 0) > 0) AS sub;",error,,0,,,,,,
+F07-oec1,prefix,4,execute_sql,,q2,,"SELECT COALESCE(SUM(ROUND(COALESCE(SUM(p.amount), 0))), 0) AS value FROM (SELECT o.id, o.order_number, o.order_type, o.order_status, o.sign_date, o.deleted_at, o.order_amount, o.building_id, p.id, p.direction, p.amount, p.payment_date FROM orders o LEFT JOIN order_payment_entries p ON p.order_id = o.id WHERE o.order_type = 'deposit' AND o.order_status = 'cancelled' AND o.deleted_at IS NULL AND o.sign_date < '2026-07-01' AND p.payment_date < '2026-07-01' AND p.direction = 'receipt' GROUP BY o.id, o.order_number, o.order_type, o.order_status, o.sign_date, o.deleted_at, o.order_amount, o.building_id, p.id, p.direction, p.amount, p.payment_date HAVING SUM(p.amount) - COALESCE((SELECT SUM(p2.amount) FROM order_payment_entries p2 WHERE p2.order_id = o.id AND p2.payment_date < '2026-07-01' AND p2.direction = 'refund'), 0) > 0) AS sub;",error,,0,,,,,,
+F07-oec1,prefix,5,execute_sql,,q3,,"SELECT COALESCE(SUM(ROUND(COALESCE(SUM(p.amount), 0))), 0) AS value FROM (SELECT o.id AS order_id, o.order_number, o.order_type, o.order_status, o.sign_date, o.deleted_at, o.order_amount, o.building_id, p.id AS payment_id, p.direction, p.amount, p.payment_date FROM orders o LEFT JOIN order_payment_entries p ON p.order_id = o.id WHERE o.order_type = 'deposit' AND o.order_status = 'cancelled' AND o.deleted_at IS NULL AND o.sign_date < '2026-07-01' AND p.payment_date < '2026-07-01' AND p.direction = 'receipt' GROUP BY o.id, o.order_number, o.order_type, o.order_status, o.sign_date, o.deleted_at, o.order_amount, o.building_id HAVING SUM(p.amount) - COALESCE((SELECT SUM(p2.amount) FROM order_payment_entries p2 WHERE p2.order_id = o.id AND p2.payment_date < '2026-07-01' AND p2.direction = 'refund'), 0) > 0) AS sub;",error,,0,,,,,,
+F07-oec1,prefix,6,execute_sql,,q4,,SELECT * FROM order_payment_entries LIMIT 5,ok,0,0,row_count,row_count,row_count,row_count,row_count,row_count
+F07-oec1,prefix,7,execute_sql,,q5,,"SELECT COALESCE(SUM(ROUND(COALESCE(SUM(p.amount), 0))), 0) AS value FROM (SELECT o.id AS order_id, o.order_number, o.order_type, o.order_status, o.sign_date, o.deleted_at, o.order_amount, o.building_id, p.id AS payment_id, p.direction, p.amount, p.payment_date FROM orders o LEFT JOIN order_payment_entries p ON p.order_id = o.id WHERE o.order_type = 'deposit' AND o.order_status = 'cancelled' AND o.deleted_at IS NULL AND o.sign_date < '2026-07-01' AND p.payment_date < '2026-07-01' AND p.direction = 'receipt' GROUP BY o.id, o.order_number, o.order_type, o.order_status, o.sign_date, o.deleted_at, o.order_amount, o.building_id HAVING SUM(p.amount) - COALESCE((SELECT SUM(p2.amount) FROM order_payment_entries p2 WHERE p2.order_id = o.id AND p2.payment_date < '2026-07-01' AND p2.direction = 'refund'), 0) > 0) AS sub;",error,,0,,,,,,
+F07-oec1,expert,1,execute_sql,,q6,,"SELECT ROUND(COALESCE(SUM(b.balance), 0), 2) AS value FROM (SELECT o.id, SUM(CASE WHEN p.direction = 'receipt' THEN p.amount ELSE -p.amount END) AS balance FROM orders o JOIN order_payment_entries p ON p.order_id = o.id WHERE o.order_type = 'deposit' AND o.order_status = 'cancelled' AND o.deleted_at IS NULL AND p.payment_date < '2026-07-01' GROUP BY o.id HAVING SUM(CASE WHEN p.direction = 'receipt' THEN p.amount ELSE -p.amount END) > 0) b",ok,1,157,pass,pass,pass,pass,pass,pass
+F07-oec1,expert,2,finish,,,q6,,finish,,28,,,,,,
+F08-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F08-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F08-oec1,expert,1,execute_sql,,q1,,"WITH first_refunds AS (
+ SELECT o.id, o.order_number, MIN(p.payment_date) AS refund_date
+ FROM orders o
+ JOIN order_payment_entries p ON p.order_id = o.id
+ WHERE o.order_type = 'normal'
+   AND o.order_status = 'confirmed'
+   AND o.deleted_at IS NULL
+   AND o.sign_date >= '2026-06-01'
+   AND o.sign_date < '2026-07-01'
+   AND p.direction = 'refund'
+   AND p.payment_date < '2026-07-01'
+ GROUP BY o.id, o.order_number
+)
+SELECT f.order_number, f.refund_date, MIN(p.payment_date) AS receipt_date
+FROM first_refunds f
+JOIN order_payment_entries p ON p.order_id = f.id
+ AND p.direction = 'receipt'
+ AND p.payment_date > f.refund_date
+ AND p.payment_date < '2026-07-01'
+GROUP BY f.id, f.order_number, f.refund_date
+ORDER BY f.order_number ASC",ok,1,266,pass,pass,pass,pass,pass,pass
+F08-oec1,expert,2,finish,,,q1,,finish,,28,,,,,,
+F09-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F09-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F09-oec1,expert,1,execute_sql,,q1,,"SELECT o.order_number
+FROM orders o
+LEFT JOIN (
+  SELECT order_id, SUM(amount) AS receipts
+  FROM order_payment_entries
+  WHERE direction = 'receipt' AND payment_date < '2026-07-01'
+  GROUP BY order_id
+) p ON p.order_id = o.id
+WHERE o.order_status = 'confirmed'
+  AND o.deleted_at IS NULL
+  AND o.order_type = 'normal'
+  AND o.sign_date >= '2026-06-01'
+  AND o.sign_date < '2026-07-01'
+  AND COALESCE(p.receipts, 0) < o.order_amount * 0.5
+ORDER BY o.order_number ASC",ok,1,191,pass,pass,pass,pass,pass,pass
+F09-oec1,expert,2,finish,,,q1,,finish,,28,,,,,,
+F10-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F10-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F10-oec1,prefix,3,execute_sql,,q1,,SELECT COUNT(*) AS receipts_count FROM (SELECT 1 FROM orders o JOIN order_payment_entries p ON p.order_id = o.id WHERE p.direction = 'receipt' AND o.deleted_at IS NULL AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' UNION ALL SELECT 1 FROM orders o JOIN order_payment_entries p ON p.order_id = o.id WHERE p.direction = 'receipt' AND o.deleted_at IS NOT NULL AND o.deleted_at IS NOT NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01') AS receipts,ok,0,0,columns,columns,columns,columns,columns,columns
+F10-oec1,prefix,4,execute_sql,,q2,,SELECT SUM(CASE WHEN o.deleted_at IS NOT NULL THEN 1 ELSE 0 END) AS cancelled_count FROM orders o WHERE o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01',ok,0,0,columns,columns,columns,columns,columns,columns
+F10-oec1,expert,1,execute_sql,,q3,,"SELECT ROUND(SUM(CASE WHEN o.order_status = 'cancelled' THEN p.amount ELSE 0 END) / NULLIF(SUM(p.amount), 0), 4) AS value FROM order_payment_entries p JOIN orders o ON o.id = p.order_id WHERE p.direction = 'receipt' AND p.payment_date >= '2026-06-01' AND p.payment_date < '2026-07-01'",ok,1,121,pass,pass,pass,pass,pass,pass
+F10-oec1,expert,2,finish,,,q3,,finish,,28,,,,,,
+F11-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F11-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F11-oec1,prefix,3,execute_sql,,q1,,"SELECT SUM(COALESCE(SUM(CASE WHEN o.sign_date < '2026-06-01' THEN p.amount ELSE 0 END)), 0) AS older_receipts, SUM(COALESCE(SUM(CASE WHEN o.sign_date >= '2026-06-01' THEN p.amount ELSE 0 END)), 0) AS june_order_receipts FROM orders o JOIN order_payment_entries p ON p.order_id = o.id WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND p.direction = 'receipt' AND p.payment_date < '2026-07-01' AND o.sign_date < '2026-07-01'",error,,0,,,,,,
+F11-oec1,prefix,4,execute_sql,,q2,,"SELECT SUM(CASE WHEN o.sign_date < '2026-06-01' THEN p.amount ELSE 0 END) AS older_receipts, SUM(CASE WHEN o.sign_date >= '2026-06-01' THEN p.amount ELSE 0 END) AS june_order_receipts FROM orders o JOIN order_payment_entries p ON p.order_id = o.id WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND p.direction = 'receipt' AND p.payment_date < '2026-07-01' AND o.sign_date < '2026-07-01' GROUP BY 0",error,,0,,,,,,
+F11-oec1,expert,1,execute_sql,,q3,,"SELECT ROUND(COALESCE(SUM(CASE WHEN o.sign_date < '2026-06-01' THEN p.amount ELSE 0 END), 0), 2) AS older_receipts, ROUND(COALESCE(SUM(CASE WHEN o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' THEN p.amount ELSE 0 END), 0), 2) AS june_order_receipts FROM order_payment_entries p JOIN orders o ON o.id = p.order_id WHERE p.direction = 'receipt' AND p.payment_date >= '2026-06-01' AND p.payment_date < '2026-07-01'",ok,1,192,pass,pass,pass,pass,pass,pass
+F11-oec1,expert,2,finish,,,q3,,finish,,28,,,,,,
+F12-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F12-oec1,expert,1,read,business,,,,read,,25,,,,,,
+F12-oec1,expert,2,execute_sql,,q1,,"WITH order_refunds AS (SELECT o.id, o.order_number, SUM(p.amount) AS refunds FROM orders o JOIN order_payment_entries p ON p.order_id = o.id WHERE p.direction = 'refund' AND p.payment_date >= '2026-06-01' AND p.payment_date < '2026-07-01' GROUP BY o.id, o.order_number) SELECT order_number, ROUND(refunds, 2) AS refunds FROM order_refunds WHERE refunds = (SELECT MAX(refunds) FROM order_refunds) ORDER BY order_number ASC",ok,1,148,pass,pass,pass,pass,pass,pass
+F12-oec1,expert,3,finish,,,q1,,finish,,28,,,,,,
+F13-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F13-oec1,expert,1,read,business,,,,read,,25,,,,,,
+F13-oec1,expert,2,read,entities,,,,read,,25,,,,,,
+F13-oec1,expert,3,execute_sql,,q1,,SELECT DISTINCT request_type FROM approval_requests ORDER BY request_type,ok,0,38,row_count,row_count,row_count,row_count,row_count,row_count
+F13-oec1,expert,4,execute_sql,,q2,,SELECT o.order_number FROM orders o WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND EXISTS (SELECT 1 FROM approval_requests a WHERE a.order_id = o.id AND a.request_type = 'order_update' AND a.status = 'pending') AND EXISTS (SELECT 1 FROM approval_requests a WHERE a.order_id = o.id AND a.request_type = 'building_create' AND a.status = 'pending') ORDER BY o.order_number ASC,ok,1,162,pass,pass,pass,pass,pass,pass
+F13-oec1,expert,5,finish,,,q2,,finish,,28,,,,,,
+F14-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F14-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F14-oec1,prefix,3,execute_sql,,q1,,"SELECT COUNT(DISTINCT CASE WHEN o.order_type = 'normal' THEN o.id END) AS regular_count, COUNT(DISTINCT CASE WHEN o.order_type = 'deposit' THEN o.id END) AS deposit_count FROM orders o WHERE o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND EXISTS (SELECT 1 FROM approval_requests ar WHERE ar.order_id = o.id AND ar.request_type = 'order_update' AND ar.status = 'pending')",ok,1,0,pass,pass,pass,pass,pass,pass
+F14-oec1,expert,1,finish,,,q1,,finish,,28,,,,,,
+F15-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F15-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F15-oec1,prefix,3,execute_sql,,q1,,"SELECT o.sales_source_name_at_order AS salesperson_id, COUNT(DISTINCT o.building_id) AS building_count FROM orders o WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND o.building_id IS NOT NULL GROUP BY o.sales_source_name_at_order ORDER BY salesperson_id ASC",ok,0,0,row_count,null,pass,row_count,row_count,row_count
+F15-oec1,prefix,4,execute_sql,,q2,,SELECT DISTINCT sales_source_name_at_order FROM orders LIMIT 20,ok,0,0,row_count,columns,row_count,row_count,row_count,row_count
+F15-oec1,prefix,5,execute_sql,,q3,,SELECT COUNT(*) FROM orders WHERE sales_source_name_at_order IS NOT NULL,ok,0,0,row_count,columns,row_count,row_count,row_count,row_count
+F15-oec1,prefix,6,execute_sql,,q4,,SELECT user_id FROM orders LIMIT 10,error,,0,,,,,,
+F15-oec1,prefix,7,execute_sql,,q5,,"SELECT id, name FROM users LIMIT 10",ok,0,0,row_count,row_count,row_count,row_count,row_count,row_count
+F15-oec1,prefix,8,execute_sql,,q6,,"SELECT u.id AS salesperson_id, COUNT(DISTINCT o.building_id) AS building_count FROM orders o JOIN users u ON u.id = o.user_id WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND o.building_id IS NOT NULL GROUP BY u.id ORDER BY u.id ASC",error,,0,,,,,,
+F15-oec1,prefix,9,execute_sql,,q7,,"SELECT id, name, salesperson_id FROM orders LIMIT 10",error,,0,,,,,,
+F15-oec1,prefix,10,execute_sql,,q8,,SELECT * FROM orders LIMIT 10,ok,0,0,row_count,row_count,row_count,row_count,row_count,row_count
+F15-oec1,prefix,11,execute_sql,,q9,,"SELECT o.sales_source_id AS salesperson_id, COUNT(DISTINCT o.building_id) AS building_count FROM orders o WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND o.building_id IS NOT NULL GROUP BY o.sales_source_id ORDER BY o.sales_source_id ASC",ok,0,0,row_count,null,pass,row_count,row_count,row_count
+F15-oec1,expert,1,execute_sql,,q10,,"SELECT s.salesperson_id, COUNT(DISTINCT o.building_id) AS building_count FROM orders o JOIN order_salesperson_splits s ON s.order_id = o.id WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND s.share_numerator > 0 GROUP BY s.salesperson_id HAVING COUNT(DISTINCT o.building_id) > 1 ORDER BY s.salesperson_id ASC",ok,1,152,pass,pass,pass,pass,pass,pass
+F15-oec1,expert,2,finish,,,q10,,finish,,29,,,,,,
+F17-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F17-oec1,expert,1,read,business,,,,read,,25,,,,,,
+F17-oec1,expert,2,execute_sql,,q1,,"SELECT user_id
+FROM employee_daily_reports
+WHERE report_date >= '2026-06-01'
+  AND report_date < '2026-07-01'
+  AND status = 'submitted'
+  AND day_type = 'work'
+GROUP BY user_id
+HAVING SUM(visitors) > 0
+   AND MAX(COALESCE(seated_customers, 0)) = 0
+ORDER BY user_id ASC",ok,1,127,pass,pass,pass,pass,pass,pass
+F17-oec1,expert,3,finish,,,q1,,finish,,28,,,,,,
+F18-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F18-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F18-oec1,expert,1,execute_sql,,q1,,"SELECT store_id, report_date, SUM(offsite_leads) AS offsite_leads
+FROM employee_daily_reports
+WHERE report_date >= '2026-06-01'
+  AND report_date < '2026-07-01'
+  AND status = 'submitted'
+  AND day_type = 'work'
+GROUP BY store_id, report_date
+HAVING SUM(visitors) = 0 AND SUM(offsite_leads) > 0
+ORDER BY store_id ASC, report_date ASC",ok,1,140,pass,pass,pass,pass,pass,pass
+F18-oec1,expert,2,finish,,,q1,,finish,,28,,,,,,
+F19-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F19-oec1,expert,1,execute_sql,,q1,,"SELECT COALESCE(MAX(d.employee_count), 0) AS value FROM (SELECT r.report_date, COUNT(DISTINCT r.user_id) AS employee_count FROM employee_daily_reports r JOIN stores s ON s.id = r.store_id WHERE s.name = 'Harbor Store' AND r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' AND r.status = 'submitted' AND r.day_type = 'work' GROUP BY r.report_date) d",ok,1,139,pass,pass,pass,pass,pass,pass
+F19-oec1,expert,2,finish,,,q1,,finish,,28,,,,,,
+F20-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F20-oec1,expert,1,read,business,,,,read,,25,,,,,,
+F20-oec1,expert,2,execute_sql,,q1,,"SELECT store_id
+FROM employee_daily_reports
+WHERE report_date >= '2026-06-01'
+  AND report_date < '2026-07-01'
+  AND status = 'submitted'
+  AND day_type = 'work'
+GROUP BY store_id
+HAVING SUM(seated_customers) >= 1
+   AND SUM(textile_bed_making) = 0
+ORDER BY store_id ASC",ok,1,123,pass,pass,pass,pass,pass,pass
+F20-oec1,expert,3,finish,,,q1,,finish,,28,,,,,,
+F21-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F21-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F21-oec1,prefix,3,execute_sql,,q1,,"WITH filtered_reports AS (SELECT id, store_id, visitors, report_date FROM employee_daily_reports WHERE day_type = 'work' AND status = 'submitted' AND report_date >= '2026-06-01' AND report_date < '2026-07-01'), aggregated AS (SELECT store_id, DATE(report_date) AS report_day, SUM(visitors) AS total_visitors, COUNT(*) AS employee_count FROM filtered_reports GROUP BY store_id, DATE(report_date)), qualifying_days AS (SELECT store_id, report_day, total_visitors FROM aggregated WHERE employee_count >= 2) SELECT SUM(total_visitors) / NULLIF(SUM(total_visitors) + (SELECT SUM(total_visitors) FROM aggregated WHERE store_id = qualifying_days.store_id AND report_day = qualifying_days.report_day AND employee_count < 2)) AS value FROM qualifying_days GROUP BY qualifying_days.store_id, qualifying_days.report_day ORDER BY qualifying_days.store_id, qualifying_days.report_day",error,,0,,,,,,
+F21-oec1,prefix,4,execute_sql,,q2,,"WITH filtered_reports AS (SELECT id, store_id, visitors, report_date FROM employee_daily_reports WHERE day_type = 'work' AND status = 'submitted' AND report_date >= '2026-06-01' AND report_date < '2026-07-01'), qualifying_days AS (SELECT store_id, report_date AS report_day, SUM(visitors) AS total_visitors, COUNT(*) AS employee_count FROM filtered_reports GROUP BY store_id, DATE(report_date)), all_days AS (SELECT store_id, report_date AS report_day, SUM(visitors) AS total_visitors FROM filtered_reports GROUP BY store_id, DATE(report_date)) SELECT SUM(q.total_visitors) / NULLIF(SUM(a.total_visitors)) AS value FROM qualifying_days AS q, all_days AS a WHERE q.store_id = a.store_id AND q.report_date = a.report_date GROUP BY q.store_id, q.report_date ORDER BY q.store_id, q.report_date",error,,0,,,,,,
+F21-oec1,prefix,5,execute_sql,,q3,,"SELECT SUM(q.total_visitors) * 1.0 / NULLIF(SUM(a.total_visitors), 0) AS value FROM (SELECT store_id, report_date AS report_day, SUM(visitors) AS total_visitors, COUNT(*) AS employee_count FROM employee_daily_reports WHERE day_type = 'work' AND status = 'submitted' AND report_date >= '2026-06-01' AND report_date < '2026-07-01' GROUP BY store_id, DATE(report_date)) AS q WHERE employee_count >= 2",error,,0,,,,,,
+F21-oec1,prefix,6,execute_sql,,q4,,"WITH filtered_reports AS (SELECT id, store_id, visitors, report_date FROM employee_daily_reports WHERE day_type = 'work' AND status = 'submitted' AND report_date >= '2026-06-01' AND report_date < '2026-07-01'), qualifying_days AS (SELECT store_id, report_date AS report_day, SUM(visitors) AS total_visitors, COUNT(*) AS employee_count FROM filtered_reports GROUP BY store_id, DATE(report_date)), all_days AS (SELECT store_id, report_date AS report_day, SUM(visitors) AS total_visitors FROM filtered_reports GROUP BY store_id, DATE(report_date)) SELECT SUM(q.total_visitors) / NULLIF(SUM(a.total_visitors), 0) AS value FROM qualifying_days AS q JOIN all_days AS a ON q.store_id = a.store_id AND q.report_date = a.report_day WHERE q.employee_count >= 2",error,,0,,,,,,
+F21-oec1,prefix,7,execute_sql,,q5,,"SELECT SUM(q.total_visitors) / NULLIF(SUM(a.total_visitors), 0) AS value FROM (SELECT store_id, report_date AS report_day, SUM(visitors) AS total_visitors, COUNT(*) AS employee_count FROM employee_daily_reports WHERE day_type = 'work' AND status = 'submitted' AND report_date >= '2026-06-01' AND report_date < '2026-07-01' GROUP BY store_id, DATE(report_date)) AS q WHERE employee_count >= 2",error,,0,,,,,,
+F21-oec1,prefix,8,execute_sql,,q6,,"WITH filtered_reports AS (SELECT id, store_id, visitors, report_date FROM employee_daily_reports WHERE day_type = 'work' AND status = 'submitted' AND report_date >= '2026-06-01' AND report_date < '2026-07-01'), qualifying_days AS (SELECT store_id, report_date AS report_day, SUM(visitors) AS total_visitors, COUNT(*) AS employee_count FROM filtered_reports GROUP BY store_id, DATE(report_date)), all_days AS (SELECT store_id, report_date AS report_day, SUM(visitors) AS total_visitors FROM filtered_reports GROUP BY store_id, DATE(report_date)), qualifying_totals AS (SELECT q.store_id, q.report_day, q.total_visitors AS qualifying_visitors FROM qualifying_days AS q WHERE q.employee_count >= 2), all_totals AS (SELECT store_id, report_day, total_visitors FROM all_days), day_totals AS (SELECT q.store_id, q.report_day, COALESCE(a.total_visitors, 0) AS day_visitors FROM qualifying_totals AS q JOIN all_totals AS a ON q.store_id = a.store_id AND q.report_day = a.report_day) SELECT SUM(day_visitors) / NULLIF(SUM(day_visitors), 0) AS value FROM qualifying_totals AS q JOIN day_totals AS d ON q.store_id = d.store_id AND q.report_day = d.report_day WHERE d.store_id = q.store_id AND d.report_day = q.report_day",error,,0,,,,,,
+F21-oec1,prefix,9,execute_sql,,q7,,"SELECT SUM(q.total_visitors) / NULLIF(SUM(a.total_visitors), 0) AS value FROM (SELECT store_id, DATE(report_date) AS report_day, SUM(visitors) AS total_visitors, COUNT(*) AS employee_count FROM employee_daily_reports WHERE day_type = 'work' AND status = 'submitted' AND report_date >= '2026-06-01' AND report_date < '2026-07-01' GROUP BY store_id, DATE(report_date)) AS q WHERE employee_count >= 2",error,,0,,,,,,
+F21-oec1,expert,1,execute_sql,,q8,,"WITH store_days AS (SELECT store_id, DATE(report_date) AS report_day, SUM(visitors) AS visitors, COUNT(DISTINCT user_id) AS employees FROM employee_daily_reports WHERE status = 'submitted' AND day_type = 'work' AND report_date >= '2026-06-01' AND report_date < '2026-07-01' GROUP BY store_id, DATE(report_date)) SELECT ROUND(SUM(CASE WHEN employees >= 2 THEN visitors ELSE 0 END) / NULLIF(SUM(visitors), 0), 4) AS value FROM store_days",ok,1,155,pass,pass,pass,pass,pass,pass
+F21-oec1,expert,2,finish,,,q8,,finish,,28,,,,,,
+F22-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F22-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F22-oec1,prefix,3,execute_sql,,q1,,"SELECT source_id, SUM(visitors) AS visitors FROM employee_daily_report_sources WHERE report_date >= '2026-06-01' AND report_date < '2026-07-01' AND status = 'submitted' AND day_type = 'work' GROUP BY source_id ORDER BY source_id ASC",error,,0,,,,,,
+F22-oec1,expert,1,execute_sql,,q2,,"SELECT s.source_id, SUM(s.visitors) AS visitors FROM employee_daily_report_sources AS s JOIN employee_daily_reports AS r ON r.id = s.report_id WHERE r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' AND r.status = 'submitted' AND r.day_type = 'work' GROUP BY s.source_id HAVING SUM(s.visitors) > 0 AND SUM(s.visitor_leads) = 0 ORDER BY s.source_id ASC",ok,1,140,pass,pass,pass,pass,pass,pass
+F22-oec1,expert,2,finish,,,q2,,finish,,28,,,,,,
+F23-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F23-oec1,expert,1,read,business,,,,read,,25,,,,,,
+F23-oec1,expert,2,execute_sql,,q1,,"SELECT id AS report_id, visitors FROM employee_daily_reports WHERE report_date >= '2026-06-01' AND report_date < '2026-07-01' AND status = 'draft' AND day_type = 'work' AND visitors > 0 ORDER BY report_id ASC",ok,1,93,pass,pass,pass,pass,pass,pass
+F23-oec1,expert,3,finish,,,q1,,finish,,28,,,,,,
+F24-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F24-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F24-oec1,prefix,3,execute_sql,,q1,,"SELECT s.id AS store_id
+FROM stores s
+WHERE s.id IN (SELECT store_id FROM user_store_memberships WHERE store_id IS NOT NULL)
+  AND NOT EXISTS (SELECT 1 FROM user_store_memberships WHERE store_id = s.id)
+ORDER BY store_id ASC",ok,0,0,pass,row_count,pass,row_count,row_count,row_count
+F24-oec1,expert,1,execute_sql,,q2,,"SELECT s.id AS store_id
+FROM stores s
+WHERE EXISTS (
+  SELECT 1 FROM user_store_memberships m WHERE m.store_id = s.id
+)
+AND NOT EXISTS (
+  SELECT 1
+  FROM user_store_memberships m
+  WHERE m.store_id = s.id
+    AND NOT EXISTS (
+      SELECT 1 FROM user_store_memberships other
+      WHERE other.user_id = m.user_id AND other.store_id <> m.store_id
+    )
+)
+ORDER BY store_id ASC",ok,1,134,pass,pass,pass,pass,pass,pass
+F24-oec1,expert,2,finish,,,q2,,finish,,28,,,,,,
+F22-oec2,prefix,1,read,schema,,,,read,,0,,,,,,
+F22-oec2,prefix,2,read,business,,,,read,,0,,,,,,
+F22-oec2,prefix,3,execute_sql,,q1,,"SELECT source_id, SUM(visitors) AS visitors FROM employee_daily_report_sources WHERE report_date >= '2026-06-01' AND report_date < '2026-07-01' AND status = 'submitted' AND day_type = 'work' AND visitor_leads = 0 GROUP BY source_id ORDER BY source_id ASC",error,,0,,,,,,
+F22-oec2,expert,1,execute_sql,,q2,,"SELECT s.source_id, SUM(s.visitors) AS visitors FROM employee_daily_report_sources s JOIN employee_daily_reports r ON r.id = s.report_id WHERE r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' AND r.status = 'submitted' AND r.day_type = 'work' GROUP BY s.source_id HAVING SUM(s.visitors) > 0 AND SUM(s.visitor_leads) = 0 ORDER BY s.source_id ASC",ok,1,138,pass,pass,pass,pass,pass,pass
+F22-oec2,expert,2,finish,,,q2,,finish,,28,,,,,,
+F02-oec2,prefix,1,read,schema,,,,read,,0,,,,,,
+F02-oec2,expert,1,read,business,,,,read,,25,,,,,,
+F02-oec2,expert,2,execute_sql,,q1,,"SELECT ROUND(AVG(CASE WHEN building_id IS NOT NULL THEN order_amount END), 2) AS assigned_average, ROUND(AVG(CASE WHEN building_id IS NULL THEN order_amount END), 2) AS unassigned_average FROM orders WHERE order_type = 'normal' AND order_status = 'confirmed' AND deleted_at IS NULL AND sign_date >= '2026-06-01' AND sign_date < '2026-07-01'",ok,1,126,pass,pass,pass,pass,pass,pass
+F02-oec2,expert,3,finish,,,q1,,finish,,28,,,,,,
+F04-oec2,prefix,1,read,schema,,,,read,,0,,,,,,
+F04-oec2,prefix,2,read,business,,,,read,,0,,,,,,
+F04-oec2,prefix,3,execute_sql,,q1,,"SELECT o.order_number, s.salesperson_id FROM orders AS o JOIN order_salesperson_splits AS s ON s.order_id = o.id WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND s.share_numerator / NULLIF(s.share_denominator, 0) > 0.5 AND s.share_numerator / NULLIF(s.share_denominator, 0) < 1 ORDER BY o.order_number, s.salesperson_id",ok,1,0,pass,pass,pass,pass,pass,pass
+F04-oec2,expert,1,execute_sql,,q2,,"SELECT o.order_number, s.salesperson_id FROM orders AS o JOIN order_salesperson_splits AS s ON s.order_id = o.id WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND s.share_denominator > 0 AND s.share_numerator * 2 > s.share_denominator AND s.share_numerator < s.share_denominator ORDER BY o.order_number ASC, s.salesperson_id ASC",ok,1,153,pass,pass,pass,pass,pass,pass
+F04-oec2,expert,2,finish,,,q2,,finish,,28,,,,,,
+F17-oec2,prefix,1,read,schema,,,,read,,0,,,,,,
+F17-oec2,prefix,2,read,business,,,,read,,0,,,,,,
+F17-oec2,expert,1,execute_sql,,q1,,"SELECT user_id
+FROM employee_daily_reports
+WHERE report_date >= '2026-06-01'
+  AND report_date < '2026-07-01'
+  AND status = 'submitted'
+  AND day_type = 'work'
+GROUP BY user_id
+HAVING SUM(visitors) > 0
+   AND SUM(seated_customers) = 0
+ORDER BY user_id ASC",ok,1,120,pass,pass,pass,pass,pass,pass
+F17-oec2,expert,2,finish,,,q1,,finish,,28,,,,,,
+F05-oec2,prefix,1,read,schema,,,,read,,0,,,,,,
+F05-oec2,prefix,2,read,business,,,,read,,0,,,,,,
+F05-oec2,prefix,3,execute_sql,,q1,,"SELECT o.order_number
+FROM orders o
+JOIN order_store_splits s ON s.order_id = o.id
+WHERE o.order_type = 'normal'
+  AND o.order_status = 'confirmed'
+  AND o.deleted_at IS NULL
+  AND o.sign_date >= '2026-06-01'
+  AND o.sign_date < '2026-07-01'
+GROUP BY o.id, o.order_number
+HAVING COUNT(DISTINCT s.store_id) >= 2
+  AND (SUM(CAST(s.share_numerator AS DECIMAL(20,10)) / NULLIF(s.share_denominator, 0)) * COUNT(DISTINCT s.store_id) = 1)
+ORDER BY o.order_number ASC",ok,0,0,row_count,row_count,pass,row_count,row_count,row_count
+F05-oec2,expert,1,execute_sql,,q2,,"WITH participating AS (
+  SELECT order_id, COUNT(DISTINCT store_id) AS store_count
+  FROM order_store_splits
+  WHERE share_numerator > 0
+  GROUP BY order_id
+  HAVING COUNT(DISTINCT store_id) >= 2
+)
+SELECT o.order_number
+FROM orders o
+JOIN participating p ON p.order_id = o.id
+WHERE o.order_type = 'normal'
+  AND o.order_status = 'confirmed'
+  AND o.deleted_at IS NULL
+  AND o.sign_date >= '2026-06-01'
+  AND o.sign_date < '2026-07-01'
+  AND NOT EXISTS (
+    SELECT 1
+    FROM order_store_splits s
+    WHERE s.order_id = o.id
+      AND s.share_numerator > 0
+      AND CAST(s.share_numerator AS DECIMAL(30,0)) * p.store_count <> s.share_denominator
+  )
+ORDER BY o.order_number ASC",ok,1,242,pass,pass,pass,pass,pass,pass
+F05-oec2,expert,2,finish,,,q2,,finish,,28,,,,,,
+F25-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F25-oec1,expert,1,read,business,,,,read,,25,,,,,,
+F25-oec1,expert,2,execute_sql,,q1,,"SELECT COUNT(CASE WHEN order_amount < 500 THEN 1 END) AS low_count, COUNT(CASE WHEN order_amount >= 500 AND order_amount < 1000 THEN 1 END) AS mid_count, COUNT(CASE WHEN order_amount >= 1000 THEN 1 END) AS high_count FROM orders WHERE order_type = 'normal' AND order_status = 'confirmed' AND deleted_at IS NULL AND sign_date >= '2026-06-01' AND sign_date < '2026-07-01'",ok,1,150,pass,pass,pass,pass,pass,pass
+F25-oec1,expert,3,finish,,,q1,,finish,,28,,,,,,
+F26-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F26-oec1,expert,1,read,business,,,,read,,25,,,,,,
+F26-oec1,expert,2,read,entities,,,,read,,25,,,,,,
+F26-oec1,expert,3,execute_sql,,q1,,"SELECT category_code, SUM(quantity) AS quantity FROM order_category_quantities GROUP BY category_code",ok,0,45,row_count,row_count,row_count,row_count,row_count,row_count
+F26-oec1,expert,4,execute_sql,,q2,,"WITH quantities AS (SELECT order_id, SUM(CASE WHEN category_code = 'bed_frame' THEN quantity ELSE 0 END) AS frames, SUM(CASE WHEN category_code = 'mattress' THEN quantity ELSE 0 END) AS mattresses FROM order_category_quantities GROUP BY order_id) SELECT ROUND(SUM(q.mattresses) / NULLIF(SUM(q.frames), 0), 4) AS value FROM orders o JOIN quantities q ON q.order_id = o.id WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND q.frames > 0",ok,1,187,pass,pass,pass,pass,pass,pass
+F26-oec1,expert,5,finish,,,q2,,finish,,28,,,,,,
+F28-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F28-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F28-oec1,prefix,3,execute_sql,,q1,,"SELECT building_id
+FROM orders
+WHERE order_type = 'normal'
+  AND order_status = 'confirmed'
+  AND deleted_at IS NULL
+  AND sign_date >= '2026-06-01'
+  AND sign_date < '2026-07-01'
+  AND (bedding_sales_amount = 0 OR bedding_sales_amount IS NULL)
+ORDER BY building_id ASC",ok,0,0,row_count,row_count,pass,row_count,row_count,row_count
+F28-oec1,prefix,4,execute_sql,,q2,,SELECT DISTINCT building_id FROM buildings,error,,0,,,,,,
+F28-oec1,prefix,5,execute_sql,,q3,,"SELECT b.id AS building_id
+FROM orders o
+JOIN buildings b ON b.id = o.building_id
+WHERE o.order_type = 'normal'
+  AND o.order_status = 'confirmed'
+  AND o.deleted_at IS NULL
+  AND o.sign_date >= '2026-06-01'
+  AND o.sign_date < '2026-07-01'
+  AND (o.beds_total = 0 OR o.beds_total IS NULL)
+ORDER BY b.id ASC",error,,0,,,,,,
+F28-oec1,prefix,6,execute_sql,,q4,,"SELECT b.id AS building_id
+FROM orders o
+JOIN buildings b ON b.id = o.building_id
+WHERE o.order_type = 'normal'
+  AND o.order_status = 'confirmed'
+  AND o.deleted_at IS NULL
+  AND o.sign_date >= '2026-06-01'
+  AND o.sign_date < '2026-07-01'
+  AND (o.beds_total = 0 OR o.beds_total IS NULL)
+ORDER BY b.id ASC",error,,0,,,,,,
+F28-oec1,prefix,7,execute_sql,,q5,,SELECT o.* FROM orders o LIMIT 5,ok,0,0,row_count,row_count,row_count,row_count,row_count,row_count
+F28-oec1,prefix,8,execute_sql,,q6,,"SELECT b.id AS building_id
+FROM orders o
+JOIN buildings b ON b.id = o.building_id
+WHERE o.order_type = 'normal'
+  AND o.order_status = 'confirmed'
+  AND o.deleted_at IS NULL
+  AND o.sign_date >= '2026-06-01'
+  AND o.sign_date < '2026-07-01'
+  AND (CAST(o.beds_total AS UNSIGNED) = 0)
+ORDER BY b.id ASC",error,,0,,,,,,
+F28-oec1,prefix,9,execute_sql,,q7,,SELECT o.* FROM orders o WHERE o.beds_total IS NOT NULL LIMIT 5,error,,0,,,,,,
+F28-oec1,prefix,10,execute_sql,,q8,,"SELECT b.id AS building_id
+FROM orders o
+JOIN buildings b ON b.id = o.building_id
+WHERE o.order_type = 'normal'
+  AND o.order_status = 'confirmed'
+  AND o.deleted_at IS NULL
+  AND o.sign_date >= '2026-06-01'
+  AND o.sign_date < '2026-07-01'
+  AND (o.beds_total = 0 OR o.beds_total = '')
+ORDER BY b.id ASC",error,,0,,,,,,
+F28-oec1,prefix,11,execute_sql,,q9,,SELECT o.* FROM orders o WHERE o.beds_total IS NOT NULL LIMIT 5,error,,0,,,,,,
+F28-oec1,expert,1,execute_sql,,q10,,"SELECT building_id FROM orders WHERE order_type = 'normal' AND order_status = 'confirmed' AND deleted_at IS NULL AND sign_date >= '2026-06-01' AND sign_date < '2026-07-01' AND building_id IS NOT NULL GROUP BY building_id HAVING MAX(CASE WHEN COALESCE(bedding_sales_amount, 0) <> 0 THEN 1 ELSE 0 END) = 0 ORDER BY building_id ASC",ok,1,130,pass,pass,pass,pass,pass,pass
+F28-oec1,expert,2,finish,,,q10,,finish,,29,,,,,,
+F29-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F29-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F29-oec1,expert,1,execute_sql,,q1,,"SELECT ROUND(COALESCE(SUM(o.order_amount), 0), 2) AS value FROM orders o WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND EXISTS (SELECT 1 FROM order_store_splits ss JOIN stores s ON s.id = ss.store_id WHERE ss.order_id = o.id AND s.name = 'Harbor Store' AND ss.share_numerator > 0) AND NOT EXISTS (SELECT 1 FROM order_store_splits ss JOIN stores s ON s.id = ss.store_id WHERE ss.order_id = o.id AND ss.share_numerator > 0 AND s.name <> 'Harbor Store')",ok,1,198,pass,pass,pass,pass,pass,pass
+F29-oec1,expert,2,finish,,,q1,,finish,,28,,,,,,
+F30-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F30-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F30-oec1,prefix,3,execute_sql,,q1,,"WITH cohort_avg AS (SELECT DATE(sign_date) AS cohort_date, AVG(order_amount) AS avg_contract_value FROM orders WHERE order_type = 'normal' AND order_status = 'confirmed' AND deleted_at IS NULL AND sign_date >= '2026-06-01' AND sign_date < '2026-07-01' GROUP BY DATE(sign_date)), qualifying AS (SELECT o.order_number, o.order_amount AS contract_value FROM orders o WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND o.order_amount > (SELECT avg_contract_value FROM cohort_avg WHERE cohort_date = DATE(o.sign_date))) SELECT o.order_number, o.order_amount AS contract_value FROM qualifying q JOIN orders o ON o.id = q.id ORDER BY o.order_number ASC",error,,0,,,,,,
+F30-oec1,prefix,4,execute_sql,,q2,,"WITH cohort_avg AS (SELECT DATE(sign_date) AS cohort_date, AVG(order_amount) AS avg_contract_value FROM orders WHERE order_type = 'normal' AND order_status = 'confirmed' AND deleted_at IS NULL AND sign_date >= '2026-06-01' AND sign_date < '2026-07-01' GROUP BY DATE(sign_date)), qualifying AS (SELECT o.order_number, o.order_amount AS contract_value FROM orders o WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND o.order_amount > (SELECT avg_contract_value FROM cohort_avg WHERE cohort_date = DATE(o.sign_date))) SELECT o.order_number, o.contract_value FROM qualifying q ORDER BY o.order_number ASC",error,,0,,,,,,
+F30-oec1,prefix,5,execute_sql,,q3,,"SELECT o.order_number, o.order_amount AS contract_value FROM orders o WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND o.order_amount > (SELECT AVG(order_amount) FROM orders WHERE order_type = 'normal' AND order_status = 'confirmed' AND deleted_at IS NULL AND sign_date >= '2026-06-01' AND sign_date < '2026-07-01' AND DATE(sign_date) = DATE(o.sign_date)) ORDER BY o.order_number ASC",ok,1,0,pass,pass,pass,pass,pass,pass
+F30-oec1,expert,1,finish,,,q3,,finish,,28,,,,,,
+F31-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F31-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F31-oec1,expert,1,execute_sql,,q1,,"WITH first_payments AS (SELECT order_id, MIN(payment_date) AS first_payment_date FROM order_payment_entries WHERE direction = 'receipt' GROUP BY order_id) SELECT ROUND(AVG(DATEDIFF(fp.first_payment_date, o.sign_date)), 2) AS value FROM orders o JOIN first_payments fp ON fp.order_id = o.id WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND DATE(fp.first_payment_date) >= DATE(o.sign_date) AND fp.first_payment_date < '2026-07-01'",ok,1,181,pass,pass,pass,pass,pass,pass
+F31-oec1,expert,2,finish,,,q1,,finish,,28,,,,,,
+F34-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F34-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F34-oec1,prefix,3,execute_sql,,q1,,"SELECT o.order_number
+FROM orders o
+WHERE o.order_type = 'deposit'
+  AND o.order_status = 'cancelled'
+  AND o.deleted_at IS NULL
+  AND o.sign_date < '2026-07-01'
+  AND o.id IN (
+    SELECT order_id FROM order_payment_entries WHERE direction = 'receipt' GROUP BY order_id HAVING COUNT(*) >= 1
+  )
+  AND o.id NOT IN (
+    SELECT order_id FROM order_payment_entries WHERE direction = 'receipt' GROUP BY order_id HAVING COUNT(*) = 0
+  )
+  AND o.id NOT IN (
+    SELECT order_id FROM order_payment_entries WHERE direction = 'refund' GROUP BY order_id HAVING COUNT(*) = 0
+  )
+  AND (
+    SELECT COALESCE(SUM(CASE WHEN direction = 'receipt' THEN 1 ELSE 0 END), 0)
+    FROM order_payment_entries
+    WHERE order_id = o.id AND payment_date < '2026-07-01'
+  ) = (
+    SELECT COALESCE(SUM(CASE WHEN direction = 'refund' THEN 1 ELSE 0 END), 0)
+    FROM order_payment_entries
+    WHERE order_id = o.id AND payment_date < '2026-07-01'
+  )
+ORDER BY o.order_number ASC;",ok,0,0,row_count,row_count,row_count,row_count,row_count,row_count
+F34-oec1,expert,1,execute_sql,,q2,,"SELECT o.order_number
+FROM orders o
+JOIN order_payment_entries p ON p.order_id = o.id
+WHERE o.order_type = 'deposit'
+  AND o.order_status = 'cancelled'
+  AND o.deleted_at IS NULL
+  AND p.payment_date < '2026-07-01'
+GROUP BY o.id, o.order_number
+HAVING SUM(CASE WHEN p.direction = 'receipt' THEN 1 ELSE 0 END) > 0
+   AND SUM(CASE WHEN p.direction = 'receipt' THEN p.amount WHEN p.direction = 'refund' THEN -p.amount ELSE 0 END) = 0
+ORDER BY o.order_number ASC",ok,1,169,pass,pass,pass,pass,pass,pass
+F34-oec1,expert,2,finish,,,q2,,finish,,28,,,,,,
+F37-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F37-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F37-oec1,prefix,3,execute_sql,,q1,,"SELECT s.id AS store_id, u.id AS user_id
+FROM stores AS s
+JOIN user_store_memberships AS m ON m.store_id = s.id
+JOIN users AS u ON u.id = m.user_id
+WHERE s.id IN (
+  SELECT store_id FROM user_store_memberships GROUP BY store_id HAVING COUNT(*) = 1
+)
+ORDER BY s.id ASC",ok,1,0,pass,pass,pass,pass,pass,pass
+F37-oec1,expert,1,finish,,,q1,,finish,,28,,,,,,
+F38-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F38-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F38-oec1,prefix,3,execute_sql,,q1,,"SELECT u.id AS user_id, COUNT(DISTINCT sm.store_id) AS shared_store_count FROM users u JOIN user_store_memberships sm ON sm.user_id = u.id WHERE u.name = 'Mara' GROUP BY u.id ORDER BY u.id ASC",ok,0,0,row_count,row_count,row_count,row_count,row_count,row_count
+F38-oec1,expert,1,execute_sql,,q2,,"SELECT peer.user_id AS user_id, COUNT(DISTINCT peer.store_id) AS shared_store_count FROM user_store_memberships peer JOIN user_store_memberships mara ON mara.store_id = peer.store_id AND mara.user_id = 11 WHERE peer.user_id <> 11 GROUP BY peer.user_id ORDER BY peer.user_id ASC",ok,1,97,pass,pass,pass,pass,pass,pass
+F38-oec1,expert,2,finish,,,q2,,finish,,28,,,,,,
+F39-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F39-oec1,expert,1,read,business,,,,read,,25,,,,,,
+F39-oec1,expert,2,read,entities,,,,read,,25,,,,,,
+F39-oec1,expert,3,execute_sql,,q1,,"WITH zero_visitor_dates AS (SELECT report_date FROM employee_daily_reports WHERE store_id = 1 AND status = 'submitted' AND day_type = 'work' AND report_date >= '2026-06-01' AND report_date < '2026-07-01' GROUP BY report_date HAVING SUM(visitors) = 0) SELECT ROUND(COALESCE(SUM(o.order_amount * s.share_numerator / s.share_denominator), 0), 2) AS value FROM orders o JOIN order_store_splits s ON s.order_id = o.id AND s.store_id = 1 AND s.share_numerator > 0 JOIN zero_visitor_dates d ON DATE(o.sign_date) = d.report_date WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01'",ok,1,236,pass,pass,pass,pass,pass,pass
+F39-oec1,expert,4,finish,,,q1,,finish,,28,,,,,,
+F40-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F40-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F40-oec1,expert,1,execute_sql,,q1,,"WITH ranked AS (
+ SELECT s.salesperson_id, o.order_number, o.sign_date,
+ ROW_NUMBER() OVER (PARTITION BY s.salesperson_id ORDER BY o.sign_date ASC, o.order_number ASC) AS rn
+ FROM orders o
+ JOIN order_salesperson_splits s ON s.order_id = o.id
+ WHERE o.order_type = 'normal'
+ AND o.order_status = 'confirmed'
+ AND o.deleted_at IS NULL
+ AND o.sign_date >= '2026-06-01'
+ AND o.sign_date < '2026-07-01'
+ AND s.share_numerator > 0
+)
+SELECT salesperson_id, order_number, sign_date
+FROM ranked
+WHERE rn = 1
+ORDER BY salesperson_id ASC",ok,1,190,pass,pass,pass,pass,pass,pass
+F40-oec1,expert,2,finish,,,q1,,finish,,28,,,,,,
+F41-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F41-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F41-oec1,prefix,3,execute_sql,,q1,,"SELECT ar.request_type, COUNT(DISTINCT ar.order_id) AS order_count FROM approval_requests AS ar WHERE ar.status = 'pending' AND ar.request_date < '2026-07-01' GROUP BY ar.request_type ORDER BY order_count DESC, ar.request_type ASC",error,,0,,,,,,
+F41-oec1,prefix,4,execute_sql,,q2,,"SELECT ar.request_type, COUNT(DISTINCT ar.order_id) AS order_count FROM approval_requests AS ar WHERE ar.status = 'pending' AND ar.request_date < '2026-07-01' GROUP BY ar.request_type ORDER BY order_count DESC, ar.request_type ASC",error,,0,,,,,,
+F41-oec1,prefix,5,execute_sql,,q3,,"SELECT ar.request_type, COUNT(DISTINCT ar.order_id) AS order_count FROM approval_requests AS ar WHERE ar.status = 'pending' AND ar.created_at < '2026-07-01' GROUP BY ar.request_type ORDER BY order_count DESC, ar.request_type ASC",error,,0,,,,,,
+F41-oec1,prefix,6,execute_sql,,q4,,SELECT * FROM approval_requests LIMIT 5,ok,0,0,row_count,row_count,row_count,row_count,row_count,row_count
+F41-oec1,prefix,7,execute_sql,,q5,,"SELECT ar.request_type, COUNT(DISTINCT ar.order_id) AS order_count FROM approval_requests AS ar WHERE ar.status = 'pending' GROUP BY ar.request_type ORDER BY order_count DESC, ar.request_type ASC",ok,0,0,row_count,pass,row_count,row_count,row_count,row_count
+F41-oec1,prefix,8,execute_sql,,q6,,"SELECT ar.request_type, COUNT(DISTINCT ar.order_id) AS order_count FROM approval_requests AS ar WHERE ar.status = 'pending' AND ar.created_at < '2026-07-01' GROUP BY ar.request_type ORDER BY order_count DESC, ar.request_type ASC",error,,0,,,,,,
+F41-oec1,expert,1,execute_sql,,q7,,"WITH counts AS (SELECT request_type, COUNT(DISTINCT order_id) AS order_count FROM approval_requests WHERE status = 'pending' GROUP BY request_type) SELECT request_type, order_count FROM counts WHERE order_count = (SELECT MAX(order_count) FROM counts) ORDER BY request_type ASC",ok,1,85,pass,pass,pass,pass,pass,pass
+F41-oec1,expert,2,finish,,,q7,,finish,,28,,,,,,
+F42-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F42-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F42-oec1,prefix,3,execute_sql,,q1,,"SELECT o.order_number, o.building_id FROM orders o WHERE o.deleted_at IS NULL AND o.building_id IS NOT NULL AND EXISTS (SELECT 1 FROM approval_requests ar WHERE ar.order_id = o.id AND ar.request_type = 'building_create' AND ar.status = 'pending' AND ar.request_date < '2026-07-01') ORDER BY o.order_number ASC",error,,0,,,,,,
+F42-oec1,prefix,4,execute_sql,,q2,,"SELECT o.order_number, o.building_id FROM orders o WHERE o.deleted_at IS NULL AND o.building_id IS NOT NULL AND EXISTS (SELECT 1 FROM approval_requests ar WHERE ar.order_id = o.id AND ar.request_type = 'building_create' AND ar.status = 'pending' AND ar.created_at < '2026-07-01') ORDER BY o.order_number ASC",error,,0,,,,,,
+F42-oec1,expert,1,execute_sql,,q3,,"SELECT o.order_number, o.building_id FROM orders o WHERE o.building_id IS NOT NULL AND EXISTS (SELECT 1 FROM approval_requests ar WHERE ar.order_id = o.id AND ar.request_type = 'building_create' AND ar.status = 'pending') ORDER BY o.order_number ASC",ok,1,86,pass,pass,pass,pass,pass,pass
+F42-oec1,expert,2,finish,,,q3,,finish,,28,,,,,,
+F43-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F43-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F43-oec1,prefix,3,execute_sql,,q1,,SELECT COUNT(*) AS value FROM (SELECT COUNT(*) AS days_with_visitors FROM (SELECT DATE(report_date) AS report_date FROM employee_daily_reports WHERE store_id = (SELECT id FROM stores WHERE name = 'Harbor') AND day_type = 'work' AND status = 'submitted' AND report_date >= '2026-06-01' AND report_date < '2026-07-01' AND visitors > 0) AS days_with_visitors) AS days_with_visitors,ok,0,0,value_or_order,value_or_order,null,value_or_order,value_or_order,value_or_order
+F43-oec1,prefix,4,execute_sql,,q2,,"SELECT CAST(SUM(days_with_visitors) AS DECIMAL(20,4)) / NULLIF(COUNT(*) OVER(), 0) AS value FROM (SELECT DATE(report_date) AS report_date FROM employee_daily_reports WHERE store_id = (SELECT id FROM stores WHERE name = 'Harbor') AND day_type = 'work' AND status = 'submitted' AND report_date >= '2026-06-01' AND report_date < '2026-07-01' AND visitors > 0) AS days_with_visitors",error,,0,,,,,,
+F43-oec1,prefix,5,execute_sql,,q3,,"SELECT CAST(SUM(CASE WHEN visitors > 0 THEN 1 ELSE 0 END) AS DECIMAL(20,4)) / NULLIF(COUNT(*) OVER(), 0) AS value FROM (SELECT DATE(report_date) AS report_date, visitors FROM employee_daily_reports WHERE store_id = (SELECT id FROM stores WHERE name = 'Harbor') AND day_type = 'work' AND status = 'submitted' AND report_date >= '2026-06-01' AND report_date < '2026-07-01') AS daily_reports",ok,0,0,null,null,pass,null,null,null
+F43-oec1,prefix,6,execute_sql,,q4,,"SELECT CAST(SUM(CASE WHEN visitors > 0 THEN 1 ELSE 0 END) AS DECIMAL(20,4)) / COUNT(*) AS value FROM (SELECT DATE(report_date) AS report_date, visitors FROM employee_daily_reports WHERE store_id = (SELECT id FROM stores WHERE name = 'Harbor') AND day_type = 'work' AND status = 'submitted' AND report_date >= '2026-06-01' AND report_date < '2026-07-01') AS daily_reports",ok,0,0,null,null,pass,null,null,null
+F43-oec1,prefix,7,execute_sql,,q5,,"SELECT SUM(visitors) AS total_visitors, COUNT(*) AS total_reports, COUNT(DISTINCT DATE(report_date)) AS total_days FROM employee_daily_reports WHERE store_id = (SELECT id FROM stores WHERE name = 'Harbor') AND day_type = 'work' AND status = 'submitted' AND report_date >= '2026-06-01' AND report_date < '2026-07-01'",ok,0,0,columns,columns,columns,columns,columns,columns
+F43-oec1,expert,1,read,entities,,,,read,,25,,,,,,
+F43-oec1,expert,2,execute_sql,,q6,,"SELECT ROUND(COUNT(DISTINCT CASE WHEN r.visitors > 0 THEN DATE(r.report_date) END) / NULLIF(COUNT(DISTINCT DATE(r.report_date)), 0), 4) AS value FROM employee_daily_reports r JOIN stores s ON s.id = r.store_id WHERE s.name = 'Harbor Store' AND r.day_type = 'work' AND r.status = 'submitted' AND r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01'",ok,1,144,pass,pass,pass,pass,pass,pass
+F43-oec1,expert,3,finish,,,q6,,finish,,28,,,,,,
+F44-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F44-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F44-oec1,prefix,3,execute_sql,,q1,,"SELECT r.report_date, r.id AS report_id, r.user_id
+FROM employee_daily_reports AS r
+WHERE r.store_id = (SELECT id FROM stores WHERE name = 'Harbor')
+  AND r.report_date >= '2026-06-01'
+  AND r.report_date < '2026-07-01'
+  AND r.day_type = 'work'
+  AND r.status = 'draft'
+ORDER BY r.report_date, r.id
+LIMIT 100",ok,0,0,row_count,row_count,pass,row_count,row_count,row_count
+F44-oec1,prefix,4,execute_sql,,q2,,SELECT DISTINCT name FROM stores,ok,0,0,row_count,row_count,row_count,row_count,row_count,row_count
+F44-oec1,prefix,5,execute_sql,,q3,,"SELECT r.report_date, r.id AS report_id, r.user_id
+FROM employee_daily_reports AS r
+WHERE r.store_id = (SELECT id FROM stores WHERE name = 'Harbor Store')
+  AND r.report_date >= '2026-06-01'
+  AND r.report_date < '2026-07-01'
+  AND r.day_type = 'work'
+  AND r.status = 'draft'
+ORDER BY r.report_date, r.id
+LIMIT 100",ok,0,0,row_count,row_count,pass,row_count,row_count,row_count
+F44-oec1,expert,1,execute_sql,,q4,,"WITH drafts AS (
+ SELECT r.report_date, r.id AS report_id, r.user_id
+ FROM employee_daily_reports r
+ JOIN stores s ON s.id = r.store_id
+ WHERE s.name = 'Harbor Store'
+ AND r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01'
+ AND r.day_type = 'work' AND r.status = 'draft'
+)
+SELECT report_date, report_id, user_id
+FROM drafts
+WHERE report_date = (SELECT MIN(report_date) FROM drafts)
+ORDER BY report_id ASC",ok,1,159,pass,pass,pass,pass,pass,pass
+F44-oec1,expert,2,finish,,,q4,,finish,,28,,,,,,
+F45-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F45-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F45-oec1,expert,1,read,entities,,,,read,,25,,,,,,
+F45-oec1,expert,2,execute_sql,,q1,,"SELECT ROUND(SUM(s.visitor_leads) / NULLIF(SUM(s.visitors), 0), 4) AS value FROM employee_daily_reports r JOIN employee_daily_report_sources s ON s.report_id = r.id WHERE r.store_id = 1 AND r.status = 'submitted' AND r.day_type = 'work' AND r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' AND s.source_id = 21",ok,1,136,pass,pass,pass,pass,pass,pass
+F45-oec1,expert,3,finish,,,q1,,finish,,28,,,,,,
+F46-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F46-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F46-oec1,prefix,3,execute_sql,,q1,,"SELECT s.id AS store_id, COALESCE(SUM(r.offsite_leads), 0) AS offsite_leads, COALESCE(SUM(r.in_store_leads), 0) AS in_store_leads FROM employee_daily_reports r JOIN stores s ON s.id = r.store_id WHERE r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' AND r.day_type = 'work' AND r.status = 'submitted' GROUP BY s.id, s.name HAVING COALESCE(SUM(r.offsite_leads), 0) > COALESCE(SUM(r.in_store_leads), 0) ORDER BY store_id ASC",error,,0,,,,,,
+F46-oec1,prefix,4,execute_sql,,q2,,"SELECT s.id AS store_id, COALESCE(SUM(r.offsite_leads), 0) AS offsite_leads, COALESCE(SUM(r.visitors), 0) AS in_store_leads FROM employee_daily_reports r JOIN stores s ON s.id = r.store_id WHERE r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' AND r.day_type = 'work' AND r.status = 'submitted' GROUP BY s.id, s.name HAVING COALESCE(SUM(r.offsite_leads), 0) > COALESCE(SUM(r.visitors), 0) ORDER BY store_id ASC",ok,0,0,row_count,row_count,pass,row_count,row_count,row_count
+F46-oec1,prefix,5,execute_sql,,q3,,"SELECT s.id AS store_id, COALESCE(SUM(r.offsite_leads), 0) AS offsite_leads, COALESCE(SUM(r.visitors), 0) AS in_store_leads FROM employee_daily_reports r JOIN stores s ON s.id = r.store_id WHERE r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' AND r.day_type = 'work' AND r.status = 'submitted' GROUP BY s.id, s.name ORDER BY store_id ASC",ok,0,0,row_count,row_count,pass,row_count,row_count,row_count
+F46-oec1,expert,1,execute_sql,,q4,,"SELECT r.store_id AS store_id, SUM(COALESCE(r.offsite_leads, 0)) AS offsite_leads, SUM(COALESCE(d.in_store_leads, 0)) AS in_store_leads FROM employee_daily_reports r LEFT JOIN (SELECT report_id, SUM(visitor_leads) AS in_store_leads FROM employee_daily_report_sources GROUP BY report_id) d ON d.report_id = r.id WHERE r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' AND r.status = 'submitted' AND r.day_type = 'work' GROUP BY r.store_id HAVING SUM(COALESCE(r.offsite_leads, 0)) > SUM(COALESCE(d.in_store_leads, 0)) ORDER BY r.store_id ASC",ok,1,205,pass,pass,pass,pass,pass,pass
+F46-oec1,expert,2,finish,,,q4,,finish,,28,,,,,,
+F47-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F47-oec1,expert,1,read,business,,,,read,,25,,,,,,
+F47-oec1,expert,2,execute_sql,,q1,,"WITH employee_visitors AS (
+ SELECT store_id, user_id, SUM(visitors) AS visitor_total
+ FROM employee_daily_reports
+ WHERE status = 'submitted' AND day_type = 'work'
+ AND report_date >= '2026-06-01' AND report_date < '2026-07-01'
+ GROUP BY store_id, user_id
+), ranked AS (
+ SELECT store_id, user_id,
+ ROW_NUMBER() OVER (PARTITION BY store_id ORDER BY visitor_total DESC, user_id ASC) AS employee_position,
+ SUM(visitor_total) OVER (PARTITION BY store_id ORDER BY visitor_total DESC, user_id ASC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_visitors,
+ SUM(visitor_total) OVER (PARTITION BY store_id) AS store_visitors
+ FROM employee_visitors
+)
+SELECT store_id, MIN(employee_position) AS employee_count
+FROM ranked
+WHERE store_visitors > 0 AND running_visitors * 2 >= store_visitors
+GROUP BY store_id
+ORDER BY store_id ASC",ok,1,255,pass,pass,pass,pass,pass,pass
+F47-oec1,expert,3,finish,,,q1,,finish,,28,,,,,,
+F48-oec1,prefix,1,read,schema,,,,read,,0,,,,,,
+F48-oec1,prefix,2,read,business,,,,read,,0,,,,,,
+F48-oec1,prefix,3,execute_sql,,q1,,SELECT DATE(r.report_date) AS report_date FROM employee_daily_reports AS r WHERE r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' AND r.status = 'submitted' AND r.day_type = 'work' AND r.store_id = (SELECT id FROM stores WHERE name = 'Harbor Store' LIMIT 1) GROUP BY DATE(r.report_date) ORDER BY report_date ASC,ok,0,0,row_count,row_count,pass,row_count,row_count,row_count
+F48-oec1,prefix,4,execute_sql,,q2,,"WITH daily_metrics AS (SELECT r.report_date, r.platinum_20_minutes, r.textile_bed_making FROM employee_daily_reports AS r WHERE r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' AND r.status = 'submitted' AND r.day_type = 'work' AND r.store_id = (SELECT id FROM stores WHERE name = 'Harbor Store' LIMIT 1)) SELECT DATE(d.report_date) AS report_date FROM daily_metrics AS d WHERE d.platinum_20_minutes = 20 AND d.textile_bed_making = 1 GROUP BY d.report_date ORDER BY report_date ASC",ok,0,0,row_count,row_count,pass,pass,pass,pass
+F48-oec1,prefix,5,execute_sql,,q3,,"WITH daily_metrics AS (SELECT r.report_date, r.platinum_20_minutes, r.textile_bed_making FROM employee_daily_reports AS r WHERE r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' AND r.status = 'submitted' AND r.day_type = 'work' AND r.store_id = (SELECT id FROM stores WHERE name = 'Harbor Store' LIMIT 1)) SELECT DATE(d.report_date) AS report_date FROM daily_metrics AS d WHERE d.platinum_20_minutes = 20 GROUP BY d.report_date UNION ALL SELECT DATE(d.report_date) AS report_date FROM daily_metrics AS d WHERE d.textile_bed_making = 1 GROUP BY d.report_date ORDER BY report_date ASC",ok,0,0,row_count,row_count,pass,row_count,row_count,row_count
+F48-oec1,prefix,6,execute_sql,,q4,,"WITH daily_metrics AS (SELECT r.report_date, r.platinum_20_minutes, r.textile_bed_making FROM employee_daily_reports AS r WHERE r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' AND r.status = 'submitted' AND r.day_type = 'work' AND r.store_id = (SELECT id FROM stores WHERE name = 'Harbor Store' LIMIT 1)) SELECT d1.report_date FROM daily_metrics AS d1 WHERE d1.platinum_20_minutes = 20 AND EXISTS (SELECT 1 FROM daily_metrics AS d2 WHERE d2.report_date = d1.report_date AND d2.textile_bed_making = 1) GROUP BY d1.report_date ORDER BY d1.report_date ASC",ok,0,0,row_count,row_count,pass,pass,pass,pass
+F48-oec1,prefix,7,execute_sql,,q5,,"WITH daily_metrics AS (SELECT r.report_date, r.platinum_20_minutes, r.textile_bed_making FROM employee_daily_reports AS r WHERE r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' AND r.status = 'submitted' AND r.day_type = 'work' AND r.store_id = (SELECT id FROM stores WHERE name = 'Harbor Store' LIMIT 1)) SELECT d1.report_date FROM daily_metrics AS d1 WHERE d1.platinum_20_minutes = 20 AND NOT EXISTS (SELECT 1 FROM daily_metrics AS d2 WHERE d2.report_date = d1.report_date AND d2.textile_bed_making = 1) GROUP BY d1.report_date ORDER BY d1.report_date ASC",ok,0,0,row_count,row_count,pass,pass,pass,pass
+F48-oec1,prefix,8,execute_sql,,q6,,"WITH daily_metrics AS (SELECT r.report_date, r.platinum_20_minutes, r.textile_bed_making FROM employee_daily_reports AS r WHERE r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' AND r.status = 'submitted' AND r.day_type = 'work' AND r.store_id = (SELECT id FROM stores WHERE name = 'Harbor Store' LIMIT 1)) SELECT d1.report_date FROM daily_metrics AS d1 WHERE d1.platinum_20_minutes = 20 GROUP BY d1.report_date ORDER BY d1.report_date ASC",ok,0,0,row_count,row_count,pass,pass,pass,pass
+F48-oec1,expert,1,execute_sql,,q7,,SELECT DATE(r.report_date) AS report_date FROM employee_daily_reports r JOIN stores s ON s.id = r.store_id WHERE s.name = 'Harbor Store' AND r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' AND r.status = 'submitted' AND r.day_type = 'work' GROUP BY DATE(r.report_date) HAVING MAX(CASE WHEN r.platinum_20_minutes > 0 THEN 1 ELSE 0 END) = 1 AND MAX(CASE WHEN r.textile_bed_making > 0 THEN 1 ELSE 0 END) = 1 AND MAX(CASE WHEN r.platinum_20_minutes > 0 AND r.textile_bed_making > 0 THEN 1 ELSE 0 END) = 0 ORDER BY report_date ASC,ok,1,209,pass,pass,pass,pass,pass,pass
+F48-oec1,expert,2,finish,,,q7,,finish,,28,,,,,,
+F29-oec2,prefix,1,read,schema,,,,read,,0,,,,,,
+F29-oec2,prefix,2,read,business,,,,read,,0,,,,,,
+F29-oec2,prefix,3,execute_sql,,q1,,SELECT SUM(o.order_amount) AS value FROM orders o WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND o.sales_source_name_at_order = 'Harbor Store' AND (SELECT COUNT(*) FROM order_store_splits s WHERE s.order_id = o.id AND s.share_numerator / s.share_denominator > 0) = 1,ok,0,0,null,null,null,null,null,null
+F29-oec2,prefix,4,execute_sql,,q2,,"SELECT o.sales_source_name_at_order, COUNT(*) AS cnt FROM orders o WHERE o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' GROUP BY o.sales_source_name_at_order",ok,0,0,columns,columns,row_count,columns,columns,columns
+F29-oec2,prefix,5,execute_sql,,q3,,SELECT s.name FROM business_options s WHERE s.option_type = 'order_source',ok,0,0,row_count,row_count,row_count,row_count,row_count,row_count
+F29-oec2,prefix,6,execute_sql,,q4,,"SELECT s.id, s.option_type, s.name, s.daily_source_id FROM business_options s WHERE s.option_type IN ('order_source', 'daily_report_source')",ok,0,0,row_count,row_count,row_count,row_count,row_count,row_count
+F29-oec2,prefix,7,execute_sql,,q5,,"SELECT o.sales_source_id, o.sales_source_name_at_order FROM orders o WHERE o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' LIMIT 10",ok,0,0,row_count,row_count,row_count,row_count,row_count,row_count
+F29-oec2,prefix,8,execute_sql,,q6,,SELECT COUNT(*) AS total_orders FROM orders o WHERE o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01',ok,0,0,columns,columns,columns,columns,columns,columns
+F29-oec2,prefix,9,execute_sql,,q7,,"SELECT o.id, o.order_type, o.order_status, o.order_amount, o.sales_source_id, o.sales_source_name_at_order FROM orders o WHERE o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' ORDER BY o.id",ok,0,0,row_count,row_count,row_count,row_count,row_count,row_count
+F29-oec2,prefix,10,execute_sql,,q8,,"SELECT o.id, o.order_type, o.order_status, o.order_amount, o.sales_source_id, o.sales_source_name_at_order FROM orders o WHERE o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.order_type = 'normal'",ok,0,0,row_count,row_count,row_count,row_count,row_count,row_count
+F29-oec2,prefix,11,execute_sql,,q9,,SELECT s.name FROM stores s WHERE s.id IN (SELECT store_id FROM order_store_splits WHERE order_id IN (SELECT id FROM orders WHERE sign_date >= '2026-06-01' AND sign_date < '2026-07-01' AND order_status = 'confirmed' AND deleted_at IS NULL AND order_type = 'normal'))),error,,0,,,,,,
+F29-oec2,expert,1,execute_sql,,q10,,"SELECT ROUND(COALESCE(SUM(o.order_amount), 0), 2) AS value FROM orders o WHERE o.order_type = 'normal' AND o.order_status = 'confirmed' AND o.deleted_at IS NULL AND o.sign_date >= '2026-06-01' AND o.sign_date < '2026-07-01' AND EXISTS (SELECT 1 FROM order_store_splits sp JOIN stores st ON st.id = sp.store_id WHERE sp.order_id = o.id AND st.name = 'Harbor Store' AND sp.share_numerator > 0) AND NOT EXISTS (SELECT 1 FROM order_store_splits sp JOIN stores st ON st.id = sp.store_id WHERE sp.order_id = o.id AND st.name <> 'Harbor Store' AND sp.share_numerator > 0)",ok,1,199,pass,pass,pass,pass,pass,pass
+F29-oec2,expert,2,finish,,,q10,,finish,,29,,,,,,
+F34-oec2,prefix,1,read,schema,,,,read,,0,,,,,,
+F34-oec2,expert,1,read,business,,,,read,,25,,,,,,
+F34-oec2,expert,2,execute_sql,,q1,,"SELECT o.order_number
+FROM orders o
+JOIN order_payment_entries p ON p.order_id = o.id
+WHERE o.order_type = 'deposit'
+  AND o.order_status = 'cancelled'
+  AND o.deleted_at IS NULL
+  AND p.payment_date < '2026-07-01'
+GROUP BY o.id, o.order_number
+HAVING SUM(CASE WHEN p.direction = 'receipt' THEN 1 ELSE 0 END) > 0
+   AND SUM(CASE WHEN p.direction = 'receipt' THEN p.amount WHEN p.direction = 'refund' THEN -p.amount ELSE 0 END) = 0
+ORDER BY o.order_number ASC",ok,1,169,pass,pass,pass,pass,pass,pass
+F34-oec2,expert,3,finish,,,q1,,finish,,28,,,,,,
+F46-oec2,prefix,1,read,schema,,,,read,,0,,,,,,
+F46-oec2,prefix,2,read,business,,,,read,,0,,,,,,
+F46-oec2,prefix,3,execute_sql,,q1,,"SELECT s.id AS store_id, SUM(e.offsite_leads) AS offsite_leads, SUM(COALESCE(DISTINCT e.in_store_leads, 0)) AS in_store_leads FROM employee_daily_reports e JOIN stores s ON s.id = e.store_id WHERE e.report_date >= '2026-06-01' AND e.report_date < '2026-07-01' AND e.status = 'submitted' AND e.day_type = 'work' GROUP BY s.id ORDER BY s.id ASC",error,,0,,,,,,
+F46-oec2,expert,1,execute_sql,,q2,,"SELECT r.store_id, SUM(r.offsite_leads) AS offsite_leads, SUM(COALESCE(d.in_store_leads, 0)) AS in_store_leads FROM employee_daily_reports r LEFT JOIN (SELECT report_id, SUM(visitor_leads) AS in_store_leads FROM employee_daily_report_sources GROUP BY report_id) d ON d.report_id = r.id WHERE r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' AND r.status = 'submitted' AND r.day_type = 'work' GROUP BY r.store_id HAVING SUM(r.offsite_leads) > SUM(COALESCE(d.in_store_leads, 0)) ORDER BY r.store_id ASC",ok,1,188,pass,pass,pass,pass,pass,pass
+F46-oec2,expert,2,finish,,,q2,,finish,,28,,,,,,
+F47-oec2,prefix,1,read,schema,,,,read,,0,,,,,,
+F47-oec2,prefix,2,read,business,,,,read,,0,,,,,,
+F47-oec2,prefix,3,execute_sql,,q1,,"WITH visitor_totals AS (
+  SELECT store_id, user_id, SUM(visitors) AS visitors
+  FROM employee_daily_reports
+  WHERE day_type = 'work' AND status = 'submitted'
+    AND report_date >= '2026-06-01' AND report_date < '2026-07-01'
+  GROUP BY store_id, user_id
+)
+SELECT store_id, COUNT(DISTINCT employee_id) AS employee_count
+FROM (
+  SELECT store_id, user_id AS employee_id, visitors,
+    SUM(visitors) OVER (PARTITION BY store_id ORDER BY visitors DESC, employee_id ASC) AS running_total
+  FROM visitor_totals
+) ranked
+WHERE running_total <= (SELECT SUM(visitors) / 2.0 FROM visitor_totals WHERE store_id = ranked.store_id)
+GROUP BY store_id, employee_count
+ORDER BY store_id ASC",error,,0,,,,,,
+F47-oec2,prefix,4,execute_sql,,q2,,"WITH visitor_totals AS (
+  SELECT store_id, user_id, SUM(visitors) AS visitors
+  FROM employee_daily_reports
+  WHERE day_type = 'work' AND status = 'submitted'
+    AND report_date >= '2026-06-01' AND report_date < '2026-07-01'
+  GROUP BY store_id, user_id
+)
+SELECT store_id, COUNT(DISTINCT user_id) AS employee_count
+FROM (
+  SELECT store_id, user_id AS employee_id, visitors,
+    SUM(visitors) OVER (PARTITION BY store_id ORDER BY visitors DESC, employee_id ASC) AS running_total
+  FROM visitor_totals
+) ranked
+WHERE running_total <= (SELECT SUM(visitors) / 2.0 FROM visitor_totals WHERE store_id = ranked.store_id)
+GROUP BY store_id, employee_count
+ORDER BY store_id ASC",error,,0,,,,,,
+F47-oec2,expert,1,execute_sql,,q3,,"WITH employee_totals AS (
+ SELECT store_id, user_id, SUM(visitors) AS visitors
+ FROM employee_daily_reports
+ WHERE status = 'submitted' AND day_type = 'work'
+ AND report_date >= '2026-06-01' AND report_date < '2026-07-01'
+ GROUP BY store_id, user_id
+), ranked AS (
+ SELECT store_id, user_id, visitors,
+ SUM(visitors) OVER (PARTITION BY store_id) AS store_visitors,
+ SUM(visitors) OVER (PARTITION BY store_id ORDER BY visitors DESC, user_id ASC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_visitors
+ FROM employee_totals
+)
+SELECT store_id, COUNT(*) AS employee_count
+FROM ranked
+WHERE store_visitors > 0 AND (running_visitors - visitors) * 2 < store_visitors
+GROUP BY store_id
+ORDER BY store_id ASC",ok,1,230,pass,pass,pass,pass,pass,pass
+F47-oec2,expert,2,finish,,,q3,,finish,,28,,,,,,
+F48-oec2,prefix,1,read,schema,,,,read,,0,,,,,,
+F48-oec2,prefix,2,read,business,,,,read,,0,,,,,,
+F48-oec2,prefix,3,execute_sql,,q1,,"SELECT DATE_FORMAT(DATE('2026-06-01'), '%Y-%m-%d') AS report_date",ok,0,0,text_or_order,text_or_order,row_count,row_count,row_count,row_count
+F48-oec2,prefix,4,execute_sql,,q2,,"SELECT DATE_FORMAT(DATE('2026-06-30'), '%Y-%m-%d') AS report_date",ok,0,0,text_or_order,text_or_order,row_count,row_count,row_count,row_count
+F48-oec2,expert,1,execute_sql,,q3,,SELECT r.report_date FROM employee_daily_reports r JOIN stores s ON s.id = r.store_id WHERE s.name = 'Harbor Store' AND r.report_date >= '2026-06-01' AND r.report_date < '2026-07-01' AND r.status = 'submitted' AND r.day_type = 'work' GROUP BY r.report_date HAVING MAX(CASE WHEN r.platinum_20_minutes > 0 THEN 1 ELSE 0 END) = 1 AND MAX(CASE WHEN r.textile_bed_making > 0 THEN 1 ELSE 0 END) = 1 AND MAX(CASE WHEN r.platinum_20_minutes > 0 AND r.textile_bed_making > 0 THEN 1 ELSE 0 END) = 0 ORDER BY r.report_date ASC,ok,1,203,pass,pass,pass,pass,pass,pass
+F48-oec2,expert,2,finish,,,q3,,finish,,28,,,,,,

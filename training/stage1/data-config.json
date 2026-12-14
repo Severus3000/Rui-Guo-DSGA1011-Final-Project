@@ -1,0 +1,45 @@
+{
+  "run_name": "stage1-mixed256-9b-v1",
+  "model": "Qwen/Qwen3.5-9B",
+  "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+  "epochs": 2,
+  "seed": 42,
+  "max_length": 4096,
+  "microbatch": 1,
+  "accumulation": 8,
+  "rank": 16,
+  "alpha": 32,
+  "dropout": 0.05,
+  "learning_rate": 0.0001,
+  "weight_decay": 0.0,
+  "gradient_clip": 1.0,
+  "scheduler": "constant",
+  "packing": false,
+  "base_dtype": "bfloat16",
+  "adapter_dtype": "float32",
+  "loss_normalization": "supervised_tokens_per_accumulation_window",
+  "action_weights": {
+    "read": 1,
+    "execute_sql": 1,
+    "finish": 1
+  },
+  "checkpoint_updates": [
+    115,
+    230
+  ],
+  "selector": [
+    "dev35_cold_correct_desc",
+    "dev35_total_correct_desc",
+    "epoch_asc"
+  ],
+  "sha256": "eb0504d408fb90b4231e82d882b9e2cfad40a26fb34d8ae484eaff33a808008e",
+  "decisions": 916,
+  "trajectories": 256,
+  "supervised_tokens": 47611,
+  "longest_sample": 3405,
+  "default_mode": "explicit_mode_required",
+  "host_ram_gib": 64,
+  "gpu": "A100-40GB",
+  "model_base_parameters": 9409813744,
+  "initialization": "Fresh LoRA on the pinned official 9B base after the discarded admission smoke."
+}

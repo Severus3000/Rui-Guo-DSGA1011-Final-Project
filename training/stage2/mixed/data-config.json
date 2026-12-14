@@ -1,0 +1,38 @@
+{
+  "run_name": "stage2-paired42-mixed",
+  "model": "Qwen/Qwen3.5-9B",
+  "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+  "epochs": 1,
+  "seed": 42,
+  "max_length": 8192,
+  "microbatch": 1,
+  "rank": 16,
+  "alpha": 32,
+  "dropout": 0.05,
+  "learning_rate": 0.0001,
+  "weight_decay": 0.0,
+  "gradient_clip": 1.0,
+  "scheduler": "constant",
+  "packing": false,
+  "base_dtype": "bfloat16",
+  "adapter_dtype": "float32",
+  "loss_normalization": "supervised_tokens_per_accumulation_window",
+  "action_weights": {
+    "read": 1,
+    "execute_sql": 1,
+    "finish": 1
+  },
+  "checkpoint_updates": [
+    14
+  ],
+  "sha256": "8b781bd9d39da0256bb66b53f06a16233281305ac20ae39c3f4bb22287cda537",
+  "decisions": 151,
+  "trajectories": 47,
+  "supervised_tokens": 10180,
+  "host_ram_gib": 64,
+  "gpu": "A100-40GB",
+  "model_base_parameters": 9409813744,
+  "parent_weights": "e596e8fd557d5bd38ed56f321d71141faae129d731462d863543028f87837dab",
+  "parent_config": "8aa6cf575066ead2c79dde5152b42547097484ad9419257e448559586c70b0cf",
+  "accumulation_policy": "14 contiguous equal-decision-count windows after seeded shuffle; sizes differ by at most one"
+}

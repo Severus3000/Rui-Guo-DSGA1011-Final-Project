@@ -1,0 +1,47 @@
+{
+  "D11": {
+    "wrong_sql": "SELECT COUNT(*) AS value FROM orders o JOIN order_category_quantities q ON q.order_id=o.id WHERE o.order_type='normal' AND o.order_status='confirmed' AND o.deleted_at IS NULL AND o.sign_date>='2026-05-01' AND o.sign_date<'2026-06-01' AND q.category_code='mattress'",
+    "correct_sql": "SELECT COALESCE(SUM(q.quantity),0) AS value FROM orders o JOIN order_category_quantities q ON q.order_id=o.id WHERE o.order_type='normal' AND o.order_status='confirmed' AND o.deleted_at IS NULL AND o.sign_date>='2026-05-01' AND o.sign_date<'2026-06-01' AND q.category_code='mattress'",
+    "correct_hash": "ab85c347cbe8c43f2c7258f175055e3bd9c2c157febe373d6746aa281a073f00"
+  },
+  "D12": {
+    "wrong_sql": "SELECT COALESCE(SUM(p.amount),0) AS value FROM order_payment_entries p JOIN orders o ON o.id=p.order_id WHERE o.order_number='DL-ANCHOR' AND p.direction='refund' AND 1=1",
+    "correct_sql": "SELECT COALESCE(SUM(p.amount),0) AS value FROM order_payment_entries p JOIN orders o ON o.id=p.order_id WHERE o.order_number='DL-ANCHOR' AND p.direction='refund' AND p.payment_date>='2026-05-01' AND p.payment_date<'2026-06-01'",
+    "correct_hash": "082967db25c40fd2a88da73d0f9d2fb35c68bb54a4eb61b2cc5d8cbf1dcf75e5"
+  },
+  "D33": {
+    "wrong_sql": "SELECT COALESCE(SUM(r.visitors),0) AS value FROM employee_daily_reports r JOIN employee_daily_report_sources d ON d.report_id=r.id JOIN stores t ON t.id=r.store_id WHERE t.name='North Annex' AND r.status='submitted' AND r.day_type='work' AND r.report_date>='2026-05-01' AND r.report_date<'2026-06-01'",
+    "correct_sql": "SELECT COALESCE(SUM(r.visitors),0) AS value FROM employee_daily_reports r JOIN stores t ON t.id=r.store_id WHERE t.name='North Annex' AND r.status='submitted' AND r.day_type='work' AND r.report_date>='2026-05-01' AND r.report_date<'2026-06-01'",
+    "correct_hash": "96c0b312bd9dac5434179b6576699a153f9d75672729b5a3816e2be4de48797c"
+  },
+  "D34": {
+    "wrong_sql": "SELECT DISTINCT o.order_number FROM orders o JOIN order_category_quantities q ON q.order_id=o.id WHERE o.order_type='normal' AND o.order_status='confirmed' AND o.deleted_at IS NULL AND o.sign_date>='2026-05-18' AND o.sign_date<'2026-05-25' AND q.category_code='mattress' AND q.category_code='sofa' AND q.quantity>0 ORDER BY o.order_number",
+    "correct_sql": "SELECT DISTINCT o.order_number FROM orders o JOIN order_category_quantities q ON q.order_id=o.id WHERE o.order_type='normal' AND o.order_status='confirmed' AND o.deleted_at IS NULL AND o.sign_date>='2026-05-18' AND o.sign_date<'2026-05-25' AND q.category_code='mattress' AND EXISTS (SELECT 1 FROM order_category_quantities s WHERE s.order_id=o.id AND s.category_code='sofa' AND s.quantity>0) AND q.quantity>0 ORDER BY o.order_number",
+    "correct_hash": "fd4fb0920952ea7421ad970ee7058a3de9a8e127c2c3491ea1b0cf87ab7097c0"
+  },
+  "D35": {
+    "wrong_sql": "WITH avgs AS (SELECT s.store_id,AVG(o.order_amount) AS average_contract_value FROM orders o JOIN order_payment_entries p ON p.order_id=o.id JOIN order_store_splits s ON s.order_id=o.id WHERE o.order_type='normal' AND o.order_status='confirmed' AND o.deleted_at IS NULL AND o.sign_date>='2026-05-01' AND o.sign_date<'2026-06-01' AND s.share_numerator>0 GROUP BY s.store_id) SELECT store_id,average_contract_value FROM avgs WHERE average_contract_value=(SELECT MAX(average_contract_value) FROM avgs) ORDER BY store_id",
+    "correct_sql": "WITH avgs AS (SELECT s.store_id,AVG(o.order_amount) AS average_contract_value FROM orders o JOIN order_store_splits s ON s.order_id=o.id WHERE o.order_type='normal' AND o.order_status='confirmed' AND o.deleted_at IS NULL AND o.sign_date>='2026-05-01' AND o.sign_date<'2026-06-01' AND s.share_numerator>0 GROUP BY s.store_id) SELECT store_id,average_contract_value FROM avgs WHERE average_contract_value=(SELECT MAX(average_contract_value) FROM avgs) ORDER BY store_id",
+    "correct_hash": "9dcc2bbf5591e249b28ff7c755e0c830a54c10de67e27e24c1fbb615579f397e"
+  },
+  "T25": {
+    "wrong_sql": "SELECT COALESCE(SUM(p.amount),0) AS value FROM orders o JOIN order_payment_entries p ON p.order_id=o.id WHERE p.direction='receipt' AND p.payment_date>='2026-05-01' AND p.payment_date<'2026-06-01' AND p.payment_date>=DATE(o.deleted_at)",
+    "correct_sql": "SELECT COALESCE(SUM(p.amount),0) AS value FROM orders o JOIN order_payment_entries p ON p.order_id=o.id WHERE p.direction='receipt' AND p.payment_date>='2026-05-01' AND p.payment_date<'2026-06-01' AND p.payment_date>DATE(o.deleted_at)",
+    "correct_hash": "fde6be831ec39d892959b17ee137605c96ca34e1bad8e1df565a24da8569011a"
+  },
+  "T26": {
+    "wrong_sql": "SELECT COUNT(DISTINCT o.sales_source_id) AS value FROM orders o WHERE o.order_type='normal' AND o.order_status='confirmed' AND o.deleted_at IS NULL AND o.sign_date>='2026-05-01' AND o.sign_date<'2026-06-01' AND o.sales_source_name_at_order IS NOT NULL AND TRIM(o.sales_source_name_at_order)<>''",
+    "correct_sql": "SELECT COUNT(DISTINCT o.sales_source_name_at_order) AS value FROM orders o WHERE o.order_type='normal' AND o.order_status='confirmed' AND o.deleted_at IS NULL AND o.sign_date>='2026-05-01' AND o.sign_date<'2026-06-01' AND o.sales_source_name_at_order IS NOT NULL AND TRIM(o.sales_source_name_at_order)<>''",
+    "correct_hash": "47edc7ad9351a7843fd705271cbbea9d6ac3026255b400561ec5675ab13113b3"
+  },
+  "T27": {
+    "wrong_sql": "SELECT o.order_number,SUM(g.n*g.amount) AS possible_duplicate_amount FROM (SELECT p.order_id,p.payment_date,p.amount,COUNT(*) AS n FROM order_payment_entries p WHERE p.direction='receipt' AND p.payment_date>='2026-05-01' AND p.payment_date<'2026-06-01' GROUP BY p.order_id,p.payment_date,p.amount HAVING COUNT(*)>1) g JOIN orders o ON o.id=g.order_id GROUP BY o.order_number ORDER BY o.order_number",
+    "correct_sql": "SELECT o.order_number,SUM((g.n-1)*g.amount) AS possible_duplicate_amount FROM (SELECT p.order_id,p.payment_date,p.amount,COUNT(*) AS n FROM order_payment_entries p WHERE p.direction='receipt' AND p.payment_date>='2026-05-01' AND p.payment_date<'2026-06-01' GROUP BY p.order_id,p.payment_date,p.amount HAVING COUNT(*)>1) g JOIN orders o ON o.id=g.order_id GROUP BY o.order_number ORDER BY o.order_number",
+    "correct_hash": "f4617014be40435b7dc5e5228e1773be74066a260fe9a6ad4e733eb81fda6b04"
+  },
+  "T28": {
+    "wrong_sql": "SELECT o.order_number FROM orders o LEFT JOIN order_payment_entries p ON p.order_id=o.id AND p.payment_date<'2026-06-01' WHERE o.order_type='normal' AND o.order_status='confirmed' AND o.deleted_at IS NULL AND o.sign_date<'2026-05-01' GROUP BY o.id,o.order_number,o.order_amount HAVING COALESCE(SUM(CASE WHEN p.payment_date<'2026-05-01' THEN CASE WHEN p.direction='receipt' THEN p.amount ELSE -p.amount END ELSE 0 END),0)<o.order_amount AND COALESCE(SUM(CASE WHEN p.payment_date>='2026-05-01' THEN CASE WHEN p.direction='receipt' THEN p.amount ELSE -p.amount END ELSE 0 END),0)>=o.order_amount ORDER BY o.order_number",
+    "correct_sql": "SELECT o.order_number FROM orders o LEFT JOIN order_payment_entries p ON p.order_id=o.id AND p.payment_date<'2026-06-01' WHERE o.order_type='normal' AND o.order_status='confirmed' AND o.deleted_at IS NULL AND o.sign_date<'2026-05-01' GROUP BY o.id,o.order_number,o.order_amount HAVING COALESCE(SUM(CASE WHEN p.payment_date<'2026-05-01' THEN CASE WHEN p.direction='receipt' THEN p.amount ELSE -p.amount END ELSE 0 END),0)<o.order_amount AND COALESCE(SUM(CASE WHEN p.direction='receipt' THEN p.amount ELSE -p.amount END),0)>=o.order_amount ORDER BY o.order_number",
+    "correct_hash": "5af9aef9ef5ea4c6af1f11af01a12eeae4b43e44ae6288d7165e561ad88cc7fc"
+  }
+}

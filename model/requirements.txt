@@ -1,0 +1,9 @@
+mlx==0.32.3
+mlx-metal==0.32.3
+mlx-lm==0.32.0
+transformers==5.19.0
+tokenizers==0.23.2
+huggingface_hub==1.33.0
+numpy==2.5.3
+sqlglot==27.28.1
+safetensors==0.8.0
